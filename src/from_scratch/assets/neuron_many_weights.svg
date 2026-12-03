@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 680" width="1100" height="680" role="img" aria-label="一个隐藏神经元有 784 条带不同权重的入边">
+<defs>
+<marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/></marker>
+<marker id="big" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f172a"/></marker>
+<style>.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif}.mono{font-family:"Cascadia Code",Consolas,monospace}</style>
+</defs>
+<rect width="1100" height="680" rx="24" fill="#f8fafc"/>
+<rect x="1" y="1" width="1098" height="678" rx="23" fill="none" stroke="#e2e8f0"/>
+<text x="40" y="42" class="sans" font-size="24" font-weight="700" fill="#0f172a" text-anchor="start" opacity="1">一个隐藏神经元有 784 个权重，不是一个权重乘所有输入</text>
+<text x="40" y="68" class="sans" font-size="13.5" font-weight="400" fill="#64748b" text-anchor="start" opacity="1">权重是“边”的属性：每条输入连线都有自己的 w；偏置是“节点”自己的 b。</text>
+<text x="40" y="88" class="sans" font-size="10.5" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">图中 w 是示意值；真实的 784 个权重存在 W1[24] 这一行里。</text>
+<circle cx="120" cy="160" r="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="104" y="164" class="mono" font-size="10.5" font-weight="400" fill="#475569" text-anchor="end" opacity="1">x[0]</text>
+<line x1="129" y1="160" x2="420" y2="320" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#e)"/>
+<text x="303.78" y="248.8" class="mono" font-size="11" font-weight="700" fill="#0f766e" text-anchor="start" opacity="1" paint-order="stroke" stroke="#f8fafc" stroke-width="3.2" stroke-linejoin="round">w0=+0.12</text>
+<circle cx="120" cy="224" r="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="104" y="228" class="mono" font-size="10.5" font-weight="400" fill="#475569" text-anchor="end" opacity="1">x[1]</text>
+<line x1="129" y1="224" x2="420" y2="320" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#e)"/>
+<text x="303.78" y="275.68" class="mono" font-size="11" font-weight="700" fill="#b91c1c" text-anchor="start" opacity="1" paint-order="stroke" stroke="#f8fafc" stroke-width="3.2" stroke-linejoin="round">w1=−0.45</text>
+<circle cx="120" cy="288" r="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="104" y="292" class="mono" font-size="10.5" font-weight="400" fill="#475569" text-anchor="end" opacity="1">x[2]</text>
+<line x1="129" y1="288" x2="420" y2="320" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#e)"/>
+<text x="303.78" y="302.56" class="mono" font-size="11" font-weight="700" fill="#0f766e" text-anchor="start" opacity="1" paint-order="stroke" stroke="#f8fafc" stroke-width="3.2" stroke-linejoin="round">w2=+0.07</text>
+<circle cx="120" cy="352" r="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="104" y="356" class="mono" font-size="10.5" font-weight="400" fill="#475569" text-anchor="end" opacity="1">x[3]</text>
+<line x1="129" y1="352" x2="420" y2="320" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#e)"/>
+<text x="303.78" y="329.44" class="mono" font-size="11" font-weight="700" fill="#0f766e" text-anchor="start" opacity="1" paint-order="stroke" stroke="#f8fafc" stroke-width="3.2" stroke-linejoin="round">w3=+0.33</text>
+<circle cx="120" cy="416" r="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="104" y="420" class="mono" font-size="10.5" font-weight="400" fill="#475569" text-anchor="end" opacity="1">x[4]</text>
+<line x1="129" y1="416" x2="420" y2="320" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#e)"/>
+<text x="303.78" y="356.32" class="mono" font-size="11" font-weight="700" fill="#b91c1c" text-anchor="start" opacity="1" paint-order="stroke" stroke="#f8fafc" stroke-width="3.2" stroke-linejoin="round">w4=−0.21</text>
+<circle cx="120" cy="480" r="9" fill="#f1f5f9" stroke="#64748b" stroke-width="1.4"/>
+<text x="104" y="484" class="mono" font-size="10.5" font-weight="400" fill="#475569" text-anchor="end" opacity="1">x[5]</text>
+<line x1="129" y1="480" x2="420" y2="320" stroke="#94a3b8" stroke-width="1.4" marker-end="url(#e)"/>
+<text x="303.78" y="383.2" class="mono" font-size="11" font-weight="700" fill="#0f766e" text-anchor="start" opacity="1" paint-order="stroke" stroke="#f8fafc" stroke-width="3.2" stroke-linejoin="round">w5=+0.08</text>
+<text x="120" y="500" class="sans" font-size="11.5" font-weight="400" fill="#64748b" text-anchor="middle" opacity="1">… 一共 784 个输入</text>
+<text x="120" y="516" class="sans" font-size="10.5" font-weight="400" fill="#94a3b8" text-anchor="middle" opacity="1">（这里只画 6 条代表边）</text>
+<circle cx="470" cy="320" r="48" fill="#0f172a" stroke="#0f172a" stroke-width="1.5"/>
+<text x="470" y="316" class="mono" font-size="17" font-weight="700" fill="#ffffff" text-anchor="middle" opacity="1">Σ + b</text>
+<text x="470" y="338" class="sans" font-size="11" font-weight="400" fill="#94a3b8" text-anchor="middle" opacity="1">神经元 24</text>
+<text x="470" y="395" class="mono" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle" opacity="1">z1[24]</text>
+<text x="470" y="414" class="sans" font-size="10.5" font-weight="400" fill="#64748b" text-anchor="middle" opacity="1">1 个偏置</text>
+<line x1="518" y1="320" x2="560" y2="320" stroke="#0f172a" stroke-width="1.6" marker-end="url(#big)"/>
+<rect x="560" y="294" width="100" height="52" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="1.4"/>
+<text x="610" y="325" class="mono" font-size="12" font-weight="700" fill="#047857" text-anchor="middle" opacity="1">ReLU</text>
+<line x1="660" y1="320" x2="706" y2="320" stroke="#0f172a" stroke-width="1.6" marker-end="url(#big)"/>
+<circle cx="740" cy="320" r="30" fill="#ecfdf5" stroke="#10b981" stroke-width="1.6"/>
+<text x="740" y="325" class="mono" font-size="10" font-weight="700" fill="#047857" text-anchor="middle" opacity="1">a[24]</text>
+<rect x="840" y="140" width="220" height="320" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+<text x="950" y="166" class="mono" font-size="12" font-weight="700" fill="#0f172a" text-anchor="middle" opacity="1">W1：32 行 × 784 列</text>
+<text x="950" y="184" class="sans" font-size="9.5" font-weight="400" fill="#64748b" text-anchor="middle" opacity="1">每一行 = 一个神经元的 784 个权重</text>
+<rect x="866" y="198" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="206" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="214" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="222" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="230" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="238" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="246" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="254" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="262" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="270" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="278" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="286" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="294" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="302" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="310" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="318" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="326" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="334" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="342" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="350" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="358" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="366" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="374" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="382" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="390" width="168" height="4" rx="2" fill="#14b8a6"/>
+<rect x="866" y="398" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="406" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="414" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="422" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="430" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="438" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<rect x="866" y="446" width="168" height="4" rx="2" fill="#e2e8f0"/>
+<text x="950" y="456" class="sans" font-size="9.5" font-weight="700" fill="#0f766e" text-anchor="middle" opacity="1">行 24 高亮 = 神经元 24 的 784 个权重</text>
+<text x="600" y="490" class="mono" font-size="11" font-weight="700" fill="#b91c1c" text-anchor="start" opacity="1">❌ 如果神经元里只有一个 5：z = 5 × (x[0] + x[1] + ... + x[783]) + b</text>
+<text x="600" y="512" class="mono" font-size="11" font-weight="700" fill="#047857" text-anchor="start" opacity="1">✅ 实际：z = w[0]×x[0] + w[1]×x[1] + ... + w[783]×x[783] + b</text>
+<rect x="40" y="535" width="1020" height="100" rx="12" fill="#0f172a"/>
+<text x="62" y="562" class="mono" font-size="11.5" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">z[24] = 0.12*x[0] − 0.45*x[1] + 0.07*x[2] + 0.33*x[3] − 0.21*x[4] + 0.08*x[5] + ... + b[24]</text>
+<text x="62" y="588" class="mono" font-size="11.5" font-weight="400" fill="#e2e8f0" text-anchor="start" opacity="1">a[24] = max(0, z[24])</text>
+<text x="62" y="614" class="mono" font-size="11.5" font-weight="400" fill="#94a3b8" text-anchor="start" opacity="1">神经元 24：784 个权重 + 1 个偏置 = 785 个参数    隐藏层 32 个神经元：32×784 + 32 = 25,120 个参数</text>
+</svg>

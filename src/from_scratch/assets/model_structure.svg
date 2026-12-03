@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="模型结构：x, z1, a1, z2/logits, a2/probs, loss 与代码位置对照">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; }
+      .mono { font-family: "Cascadia Code", Consolas, "Courier New", monospace; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="620" rx="24" fill="#f8fafc"/>
+  <rect x="1" y="1" width="1198" height="618" rx="23" fill="none" stroke="#e2e8f0"/>
+
+  <text x="48" y="54" class="sans" font-size="26" font-weight="700" fill="#0f172a">模型结构：每个符号在代码里的位置</text>
+  <text x="48" y="82" class="sans" font-size="14" fill="#64748b">样本 #11 · 784 → 32 (ReLU) → 10 · 参数 25,450 · 所有向量都是 Python list</text>
+
+  <!-- 主流程 6 个盒子 -->
+  <!-- x -->
+  <rect x="35" y="130" width="130" height="120" rx="14" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+  <text x="100" y="174" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#0f172a">x</text>
+  <text x="100" y="200" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">shape 784</text>
+  <text x="100" y="225" text-anchor="middle" class="mono" font-size="11" fill="#64748b">输入图像</text>
+
+  <!-- z1 -->
+  <rect x="235" y="130" width="130" height="120" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="300" y="174" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#1d4ed8">z1</text>
+  <text x="300" y="200" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">shape 32</text>
+  <text x="300" y="225" text-anchor="middle" class="mono" font-size="11" fill="#64748b">W1x + b1</text>
+
+  <!-- a1 -->
+  <rect x="435" y="130" width="130" height="120" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+  <text x="500" y="174" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#047857">a1</text>
+  <text x="500" y="200" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">shape 32</text>
+  <text x="500" y="225" text-anchor="middle" class="mono" font-size="11" fill="#64748b">ReLU(z1)</text>
+
+  <!-- z2 -->
+  <rect x="635" y="130" width="130" height="120" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="700" y="174" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#1d4ed8">z2</text>
+  <text x="700" y="200" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">shape 10</text>
+  <text x="700" y="225" text-anchor="middle" class="mono" font-size="11" fill="#64748b">logits</text>
+
+  <!-- a2 -->
+  <rect x="835" y="130" width="130" height="120" rx="14" fill="#f5f3ff" stroke="#8b5cf6" stroke-width="1.5"/>
+  <text x="900" y="174" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#6d28d9">a2</text>
+  <text x="900" y="200" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">shape 10</text>
+  <text x="900" y="225" text-anchor="middle" class="mono" font-size="11" fill="#64748b">probs</text>
+
+  <!-- L -->
+  <rect x="1035" y="130" width="130" height="120" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+  <text x="1100" y="174" text-anchor="middle" class="sans" font-size="30" font-weight="700" fill="#b45309">L</text>
+  <text x="1100" y="200" text-anchor="middle" class="sans" font-size="12.5" fill="#475569">scalar</text>
+  <text x="1100" y="225" text-anchor="middle" class="mono" font-size="11" fill="#64748b">loss</text>
+
+  <!-- 箭头和参数标签 -->
+  <line x1="165" y1="195" x2="228" y2="195" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="196" y="158" text-anchor="middle" class="mono" font-size="10" fill="#334155">W1 32×784</text>
+  <text x="196" y="172" text-anchor="middle" class="mono" font-size="10" fill="#334155">b1 32</text>
+
+  <line x1="365" y1="195" x2="428" y2="195" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="396" y="165" text-anchor="middle" class="mono" font-size="10" fill="#334155">ReLU</text>
+
+  <line x1="565" y1="195" x2="628" y2="195" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="596" y="158" text-anchor="middle" class="mono" font-size="10" fill="#334155">W2 10×32</text>
+  <text x="596" y="172" text-anchor="middle" class="mono" font-size="10" fill="#334155">b2 10</text>
+
+  <line x1="765" y1="195" x2="828" y2="195" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="796" y="165" text-anchor="middle" class="mono" font-size="10" fill="#334155">softmax</text>
+
+  <line x1="965" y1="195" x2="1028" y2="195" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="996" y="165" text-anchor="middle" class="mono" font-size="10" fill="#334155">−log p[y]</text>
+
+  <!-- 代码层 -->
+  <text x="48" y="305" class="sans" font-size="16" font-weight="700" fill="#0f172a">代码里的三层：layers[0] / layers[1] / layers[2]</text>
+
+  <rect x="48" y="325" width="330" height="92" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="68" y="351" class="mono" font-size="13" font-weight="700" fill="#0f172a">layers[0] = Linear(784, 32)</text>
+  <text x="68" y="375" class="mono" font-size="11.5" fill="#475569">W1：32 行 × 784 列 = 25,088</text>
+  <text x="68" y="396" class="mono" font-size="11.5" fill="#475569">b1：长度 32</text>
+
+  <rect x="408" y="325" width="330" height="92" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="428" y="351" class="mono" font-size="13" font-weight="700" fill="#0f172a">layers[1] = ReLU()</text>
+  <text x="428" y="375" class="mono" font-size="11.5" fill="#475569">没有参数</text>
+  <text x="428" y="396" class="mono" font-size="11.5" fill="#475569">缓存 z1，输出 a1 = relu(z1)</text>
+
+  <rect x="768" y="325" width="330" height="92" rx="12" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="788" y="351" class="mono" font-size="13" font-weight="700" fill="#0f172a">layers[2] = Linear(32, 10)</text>
+  <text x="788" y="375" class="mono" font-size="11.5" fill="#475569">W2：10 行 × 32 列 = 320</text>
+  <text x="788" y="396" class="mono" font-size="11.5" fill="#475569">b2：长度 10</text>
+
+  <!-- 缓存视图 -->
+  <text x="48" y="465" class="sans" font-size="14" font-weight="700" fill="#0f172a">forward 之后，这些值在内存里的位置</text>
+  <rect x="48" y="478" width="1104" height="92" rx="12" fill="#0f172a"/>
+  <text x="70" y="506" xml:space="preserve" class="mono" font-size="12" fill="#e2e8f0">layers[0].x = x          (784)     layers[0].W = W1  (32×784)     layers[0].b = b1  (32)</text>
+  <text x="70" y="528" xml:space="preserve" class="mono" font-size="12" fill="#e2e8f0">layers[1].z = z1         (32)      layers[2].x = a1  (32)         layers[2].W = W2  (10×32)</text>
+  <text x="70" y="550" xml:space="preserve" class="mono" font-size="12" fill="#e2e8f0">layers[2].b = b2         (10)      model.forward(x) 的返回值 = logits (10)   probs = softmax(logits)</text>
+
+  <text x="48" y="600" class="sans" font-size="12.5" fill="#475569">提示：a1 在 MLP.forward 里只是临时变量 h；前向结束后，它被缓存在 layers[2].x 里。</text>
+</svg>
