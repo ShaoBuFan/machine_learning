@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从零手写反向传播 · 研究展示</title>
+<style>
+:root{
+  --bg:#070b16; --bg2:#0b1222; --panel:#0f1830; --panel2:#131f3d;
+  --line:#233252; --line2:#2f4170;
+  --text:#e8eeff; --muted:#8fa2c7; --dim:#5f7399;
+  --cyan:#57e6d8; --blue:#6c9cff; --amber:#ffc46b; --red:#ff6f87;
+  --green:#63e6a6; --violet:#b58cff;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  --mono:"Cascadia Code","SFMono-Regular","JetBrains Mono",Consolas,"Courier New",monospace;
+  --s:1;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(1100px 620px at 14% -8%,rgba(108,156,255,.16),transparent 60%),
+    radial-gradient(900px 540px at 92% 4%,rgba(87,230,216,.10),transparent 55%),
+    radial-gradient(700px 500px at 50% 108%,rgba(181,140,255,.08),transparent 60%);
+}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.020) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(255,255,255,.020) 1px,transparent 1px);
+  background-size:64px 64px;
+  mask-image:radial-gradient(ellipse at 50% 30%,#000 0%,transparent 78%);
+  -webkit-mask-image:radial-gradient(ellipse at 50% 30%,#000 0%,transparent 78%);
+}
+::selection{background:rgba(87,230,216,.25);color:#fff}
+
+/* ---------- stage & slide ---------- */
+#stage{position:fixed;inset:0;z-index:1;overflow:hidden}
+.slide{
+  position:absolute;left:50%;top:50%;
+  width:1280px;height:720px;margin:-360px 0 0 -640px;
+  transform:scale(var(--s));
+  padding:46px 60px 38px;
+  display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;
+  transition:opacity .42s ease, transform .42s cubic-bezier(.22,.7,.2,1);
+}
+.slide.active{opacity:1;visibility:visible}
+.slide.active .body>*{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+.slide.active .body>*:nth-child(2){animation-delay:.06s}
+.slide.active .body>*:nth-child(3){animation-delay:.12s}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ---------- head ---------- */
+.head{flex:0 0 auto;margin-bottom:20px}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--acc,var(--cyan));margin-bottom:11px;
+}
+.eyebrow i{width:6px;height:6px;border-radius:50%;background:currentColor;
+  box-shadow:0 0 10px currentColor}
+.head h2{font-size:36px;line-height:1.25;margin:0;letter-spacing:-.022em;font-weight:720}
+.head .sub{margin:8px 0 0;color:var(--muted);font-size:15px;line-height:1.7;max-width:960px}
+.rule{height:1px;margin-top:16px;
+  background:linear-gradient(90deg,var(--acc,var(--cyan)),rgba(35,50,82,.6) 42%,transparent)}
+
+/* ---------- body ---------- */
+.body{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:18px}
+.body.split{display:grid;grid-template-columns:1.5fr 1fr;gap:30px;align-items:center}
+.body.split.even{grid-template-columns:1fr 1fr}
+.body.split.wide{grid-template-columns:1.85fr 1fr}
+
+/* ---------- generic pieces ---------- */
+.card{
+  background:linear-gradient(180deg,rgba(19,31,61,.80),rgba(10,17,33,.94));
+  border:1px solid var(--line);border-radius:18px;padding:20px 22px;
+  box-shadow:0 18px 50px rgba(0,0,0,.26);min-width:0;
+}
+.card h4{margin:0 0 10px;font-size:14px;color:var(--acc,var(--cyan));font-weight:650;
+  letter-spacing:.01em}
+.card p{margin:0;color:var(--muted);font-size:13.5px;line-height:1.78}
+.card p+p{margin-top:9px}
+.card b{color:var(--text);font-weight:620}
+.card code,.mono{font-family:var(--mono);font-size:12.5px;color:var(--amber)}
+.row{display:flex;gap:14px}
+.row>*{flex:1;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+
+.pts{display:flex;flex-direction:column;gap:11px}
+.pt{display:grid;grid-template-columns:24px 1fr;gap:11px;align-items:start}
+.pt .n{
+  width:22px;height:22px;border-radius:7px;display:grid;place-items:center;margin-top:1px;
+  font-family:var(--mono);font-size:10.5px;color:var(--acc,var(--cyan));
+  background:color-mix(in srgb,var(--acc,var(--cyan)) 12%,transparent);
+  border:1px solid color-mix(in srgb,var(--acc,var(--cyan)) 28%,transparent);
+}
+.pt .t{font-size:13.5px;color:var(--muted);line-height:1.72}
+.pt .t b{color:var(--text);font-weight:620}
+.pt .t code{font-family:var(--mono);font-size:12px;color:var(--amber)}
+
+/* ---------- stats ---------- */
+.stats{display:grid;gap:14px}
+.stats.c2{grid-template-columns:repeat(2,1fr)}
+.stats.c3{grid-template-columns:repeat(3,1fr)}
+.stats.c4{grid-template-columns:repeat(4,1fr)}
+.stat{
+  background:linear-gradient(180deg,rgba(19,31,61,.62),rgba(9,15,30,.72));
+  border:1px solid var(--line);border-radius:16px;padding:15px 17px;
+}
+.stat .v{font-size:28px;font-weight:720;letter-spacing:-.02em;line-height:1.3;
+  color:var(--acc,var(--cyan))}
+.stat .v small{font-size:14px;font-weight:520;color:var(--muted);margin-left:2px}
+.stat .k{font-size:11.5px;color:var(--dim);margin-top:3px;line-height:1.55}
+
+/* ---------- figures ---------- */
+.fig{
+  background:#f8fafc;border-radius:18px;overflow:hidden;
+  box-shadow:0 26px 70px rgba(0,0,0,.52),0 0 0 1px rgba(255,255,255,.07);
+  width:fit-content;max-width:100%;margin:0 auto;
+}
+.fig img{display:block;max-width:100%;max-height:470px;width:auto;height:auto}
+.figcap{font-size:11.5px;color:var(--dim);text-align:center;margin-top:10px;line-height:1.65}
+
+/* ---------- table ---------- */
+.tw{overflow:hidden;border:1px solid var(--line);border-radius:14px;
+  background:rgba(9,15,30,.6)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:7px 12px;border-bottom:1px solid rgba(35,50,82,.7);
+  white-space:nowrap}
+th{color:var(--dim);font-weight:520;font-size:10.5px;letter-spacing:.09em;
+  text-transform:uppercase;background:rgba(255,255,255,.022)}
+tr:last-child td{border-bottom:none}
+td.m,th.m{font-family:var(--mono)}
+td.r,th.r{text-align:right}
+td.hi{color:var(--green);font-weight:650}
+td.warn{color:var(--amber);font-weight:650}
+td.bad{color:var(--red);font-weight:650}
+td.cy{color:var(--cyan)}
+tr.em td{background:rgba(87,230,216,.055)}
+
+/* ---------- formula ---------- */
+.fx{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;
+  font-family:var(--mono);font-size:17px;line-height:1.5;
+  padding:15px 19px;background:rgba(8,14,29,.72);
+  border:1px solid var(--line);border-radius:13px;
+}
+.fx .frac{display:inline-flex;flex-direction:column;text-align:center;
+  line-height:1.2;font-size:13px;vertical-align:middle}
+.fx .frac .top{border-bottom:1px solid var(--muted);padding:0 9px 4px}
+.fx .frac .bot{padding:4px 9px 0}
+.fx sub{font-size:.62em}
+.fx sup{font-size:.62em}
+.fxs{display:flex;flex-direction:column;gap:9px}
+.fxs .fx{font-size:15px;padding:12px 16px}
+
+pre.code{
+  background:#080e1d;border:1px solid var(--line);border-radius:13px;
+  padding:14px 17px;overflow:auto;margin:0;
+  font-family:var(--mono);font-size:12px;line-height:1.8;color:#cfd9f2;
+}
+pre.code .c{color:var(--dim)}
+pre.code .k{color:var(--violet)}
+pre.code .f{color:var(--blue)}
+pre.code .n{color:var(--amber)}
+pre.code .s{color:var(--green)}
+
+/* ---------- chips ---------- */
+.chips{display:flex;gap:9px;flex-wrap:wrap}
+.chip{
+  font-family:var(--mono);font-size:11.5px;color:var(--muted);
+  border:1px solid var(--line);background:rgba(255,255,255,.028);
+  padding:6px 12px;border-radius:999px;white-space:nowrap;
+}
+.chip b{color:var(--acc,var(--cyan));font-weight:620}
+
+/* ---------- cover ---------- */
+.cover{justify-content:center;align-items:flex-start;padding-left:74px}
+.cover .kicker{
+  display:inline-flex;align-items:center;gap:9px;font-family:var(--mono);
+  font-size:11.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--cyan);
+  border:1px solid rgba(87,230,216,.26);background:rgba(87,230,216,.07);
+  padding:7px 14px;border-radius:999px;
+}
+.cover .kicker i{width:6px;height:6px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 10px var(--cyan)}
+.cover h1{
+  font-size:76px;line-height:1.1;letter-spacing:-.035em;margin:26px 0 0;font-weight:760;
+}
+.cover h1 .g{
+  background:linear-gradient(92deg,var(--cyan),var(--blue) 52%,var(--violet));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.cover .lede{
+  font-size:18px;color:var(--muted);margin:22px 0 0;max-width:660px;line-height:1.85;
+}
+.cover .meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:30px}
+.cover .foot{
+  position:absolute;left:74px;bottom:38px;font-family:var(--mono);font-size:11.5px;
+  color:var(--dim);display:flex;gap:18px;flex-wrap:wrap;
+}
+.cover .glow{
+  position:absolute;right:-90px;top:-120px;width:560px;height:560px;border-radius:50%;
+  background:radial-gradient(circle,rgba(108,156,255,.20),transparent 68%);
+  pointer-events:none;
+}
+
+/* ---------- chapter ---------- */
+.chapter{justify-content:center;padding-left:74px}
+.chapter .big{
+  font-family:var(--mono);font-size:104px;font-weight:700;line-height:1;
+  color:var(--acc);letter-spacing:-.04em;
+  text-shadow:0 0 60px color-mix(in srgb,var(--acc) 45%,transparent);
+}
+.chapter h2{font-size:52px;margin:16px 0 0;letter-spacing:-.03em;font-weight:740}
+.chapter p{margin:16px 0 0;color:var(--muted);font-size:16.5px;max-width:620px;line-height:1.85}
+.chapter .bar{width:92px;height:3px;border-radius:2px;background:var(--acc);margin-top:26px}
+
+/* ---------- agenda ---------- */
+.agenda{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.ag{
+  background:linear-gradient(180deg,rgba(19,31,61,.70),rgba(9,15,30,.86));
+  border:1px solid var(--line);border-radius:17px;padding:19px 18px;
+  display:flex;flex-direction:column;gap:9px;min-height:250px;
+}
+.ag .no{font-family:var(--mono);font-size:26px;font-weight:700;color:var(--acc)}
+.ag h4{margin:0;font-size:15.5px;line-height:1.4;font-weight:660}
+.ag p{margin:0;font-size:12.2px;color:var(--muted);line-height:1.7}
+
+/* ---------- qa ---------- */
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.qacol{border:1px solid var(--line);border-radius:16px;padding:18px 20px;
+  background:linear-gradient(180deg,rgba(19,31,61,.62),rgba(9,15,30,.80))}
+.qacol h4{margin:0 0 12px;font-size:13.5px;font-weight:660}
+.qacol.ok h4{color:var(--green)}
+.qacol.no h4{color:var(--amber)}
+.qacol ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.qacol li{font-size:13px;color:var(--muted);line-height:1.65;padding-left:22px;position:relative}
+.qacol li::before{position:absolute;left:0;top:0;font-family:var(--mono);font-size:12px}
+.qacol.ok li::before{content:"✓";color:var(--green)}
+.qacol.no li::before{content:"?";color:var(--amber)}
+.qacol li b{color:var(--text);font-weight:620}
+
+/* ---------- vs ---------- */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.vsc{border:1px solid var(--line);border-radius:16px;padding:20px 22px;
+  background:linear-gradient(180deg,rgba(19,31,61,.66),rgba(9,15,30,.84))}
+.vsc.a{border-color:rgba(108,156,255,.35)}
+.vsc.b{border-color:rgba(87,230,216,.35)}
+.vsc .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--dim)}
+.vsc .big{font-size:44px;font-weight:740;letter-spacing:-.03em;margin:8px 0 4px}
+.vsc.a .big{color:var(--blue)}
+.vsc.b .big{color:var(--cyan)}
+.vsc .desc{font-size:12.5px;color:var(--muted);line-height:1.75}
+
+/* ---------- steps ---------- */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.step{position:relative;background:rgba(255,255,255,.024);
+  border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px}
+.step .tag{font-family:var(--mono);font-size:10px;color:var(--amber);letter-spacing:.06em}
+.step h4{margin:7px 0 9px;font-size:13.5px;font-weight:650}
+.step .f{font-family:var(--mono);font-size:12px;color:var(--cyan);line-height:1.9;
+  word-break:break-word}
+.step .sh{display:inline-block;margin-top:10px;font-family:var(--mono);font-size:9.5px;
+  color:var(--dim);border:1px solid var(--line);padding:1px 7px;border-radius:6px}
+.step::after{content:"→";position:absolute;right:-12px;top:50%;transform:translateY(-50%);
+  color:var(--dim);font-family:var(--mono);font-size:12px}
+.step:last-child::after{display:none}
+
+/* ---------- callout ---------- */
+.callout{display:flex;gap:12px;align-items:flex-start;border-radius:14px;padding:13px 16px;
+  font-size:13px;line-height:1.75;
+  background:color-mix(in srgb,var(--acc,var(--cyan)) 7%,transparent);
+  border:1px solid color-mix(in srgb,var(--acc,var(--cyan)) 24%,transparent);
+  color:#c9d6ee}
+.callout .ic{font-family:var(--mono);font-weight:700;color:var(--acc,var(--cyan))}
+.callout b{color:var(--acc,var(--cyan))}
+.callout code{font-family:var(--mono);font-size:12px;color:var(--amber)}
+
+/* ---------- chrome ---------- */
+#prog{position:fixed;top:0;left:0;height:2px;width:0;z-index:40;
+  background:linear-gradient(90deg,var(--cyan),var(--blue),var(--violet));
+  transition:width .4s ease}
+#bar{
+  position:fixed;left:0;right:0;bottom:0;z-index:30;height:38px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;font-family:var(--mono);font-size:11px;color:var(--dim);
+  background:linear-gradient(180deg,transparent,rgba(7,11,22,.85));
+  pointer-events:none;
+}
+#bar .sec{display:flex;align-items:center;gap:8px}
+#bar .sec i{width:6px;height:6px;border-radius:50%;background:var(--acc,var(--cyan));
+  box-shadow:0 0 8px var(--acc,var(--cyan))}
+#bar .num b{color:var(--text);font-weight:620}
+#nav{position:fixed;right:20px;bottom:8px;z-index:35;display:flex;gap:7px}
+#nav button{
+  width:26px;height:26px;border-radius:8px;border:1px solid var(--line);
+  background:rgba(255,255,255,.04);color:var(--muted);cursor:pointer;
+  display:grid;place-items:center;font-size:12px;transition:all .18s;font-family:var(--sans);
+}
+#nav button:hover{border-color:var(--line2);background:rgba(255,255,255,.09);color:var(--text)}
+#hint{position:fixed;left:22px;bottom:10px;z-index:35;font-family:var(--mono);
+  font-size:10.5px;color:var(--dim);opacity:.75;transition:opacity .6s}
+#hint.hide{opacity:0}
+
+/* ---------- overview ---------- */
+body.ov #stage{overflow:auto}
+body.ov .slide{
+  opacity:1;visibility:visible;transition:none;
+  margin:0;transform-origin:top left;cursor:pointer;
+  box-shadow:0 0 0 1px rgba(255,255,255,.10),0 14px 40px rgba(0,0,0,.5);
+  border-radius:10px;
+}
+body.ov .slide:hover{box-shadow:0 0 0 2px var(--cyan),0 18px 50px rgba(0,0,0,.6)}
+body.ov #bar,body.ov #nav,body.ov #hint{display:none}
+#ovtip{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:45;
+  font-family:var(--mono);font-size:11px;color:var(--muted);
+  background:rgba(15,24,48,.92);border:1px solid var(--line);
+  padding:6px 14px;border-radius:999px;display:none}
+body.ov #ovtip{display:block}
+
+@media print{
+  html,body{overflow:visible;height:auto}
+  #stage{position:static;overflow:visible}
+  .slide{position:static;margin:0;transform:none;opacity:1;visibility:visible;
+    page-break-after:always;width:1280px;height:720px}
+  #prog,#bar,#nav,#hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="prog"></div>
+<div id="ovtip">总览 · 点击任意页进入 · Esc 返回</div>
+
+<div id="stage">
+
+<!-- ============ 1 COVER ============ -->
+<section class="slide cover" data-sec="封面" data-acc="var(--cyan)">
+  <div class="glow"></div>
+  <span class="kicker"><i></i> machine_learning · src/01_ai_reference</span>
+  <h1>从零手写<br><span class="g">反向传播</span></h1>
+  <p class="lede">
+    从数学公式，到 Python 的 list 与循环，再到训练后真实权重的可视化。<br>
+    一次可以逐步核对的运行态心智模型。
+  </p>
+  <div class="meta">
+    <span class="chip">结构 <b>784 → 32 → 10</b></span>
+    <span class="chip">参数 <b>25,450</b></span>
+    <span class="chip">测试准确率 <b>91.67%</b></span>
+    <span class="chip">梯度检查 <b>1.37e−08</b></span>
+  </div>
+  <div class="foot">
+    <span>纯 Python · 无第三方包</span>
+    <span>NumPy 参考实现 97.71%</span>
+    <span>2026-12-03 → 12-05</span>
+  </div>
+</section>
+
+<!-- ============ 2 AGENDA ============ -->
+<section class="slide" data-sec="导览" data-acc="var(--cyan)">
+  <div class="head">
+    <span class="eyebrow"><i></i> agenda</span>
+    <h2>这份展示讲什么</h2>
+    <p class="sub">从「为什么要手写」出发，走到「训练后权重里能看到什么」，最后落到「发现了什么问题、明天做什么」。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="agenda">
+      <div class="ag" style="--acc:var(--cyan)">
+        <span class="no">01</span>
+        <h4>为什么从零手写</h4>
+        <p>概念和微积分都懂，缺的是运行态：哪个 list 装着什么。</p>
+      </div>
+      <div class="ag" style="--acc:var(--blue)">
+        <span class="no">02</span>
+        <h4>模型结构</h4>
+        <p>层、权重、激活、损失各在哪；W1/W2 为什么不是层。</p>
+      </div>
+      <div class="ag" style="--acc:var(--violet)">
+        <span class="no">03</span>
+        <h4>前向与反向</h4>
+        <p>softmax、交叉熵、四步链式法则、batch 平均与梯度检查。</p>
+      </div>
+      <div class="ag" style="--acc:var(--green)">
+        <span class="no">04</span>
+        <h4>训练与权重</h4>
+        <p>两个实现的准确率，以及 32 个神经元学到了什么。</p>
+      </div>
+      <div class="ag" style="--acc:var(--amber)">
+        <span class="no">05</span>
+        <h4>发现与计划</h4>
+        <p>dead ReLU 的诊断、八个问题的处理、下一步优先级。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 3 CHAPTER 01 ============ -->
+<section class="slide chapter" data-sec="01 为什么" data-acc="var(--cyan)">
+  <div class="big">01</div>
+  <h2>为什么从零手写</h2>
+  <p>不是为了刷准确率，而是补上「公式」与「代码运行时」之间那一层想象。</p>
+  <div class="bar"></div>
+</section>
+
+<!-- ============ 4 卡点 ============ -->
+<section class="slide" data-sec="01 为什么" data-acc="var(--cyan)">
+  <div class="head">
+    <span class="eyebrow"><i></i> the gap</span>
+    <h2>卡点：概念都懂，运行态不懂</h2>
+    <p class="sub">写代码时最难受的不是公式，而是不知道此刻内存里到底有什么。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="qa">
+      <div class="qacol ok">
+        <h4>已经知道的</h4>
+        <ul>
+          <li><b>softmax</b> 把 10 个分数归一化成概率</li>
+          <li><b>交叉熵</b> 是 <code style="font-family:var(--mono);color:var(--amber)">−log p[y]</code>，只看正确类别</li>
+          <li><b>反向传播</b>就是链式法则，从后往前</li>
+          <li><b>梯度下降</b>是 <code style="font-family:var(--mono);color:var(--amber)">W ← W − lr·dW</code></li>
+          <li>它本质是<b>多元函数求导</b>，没有魔法</li>
+        </ul>
+      </div>
+      <div class="qacol no">
+        <h4>但不知道的</h4>
+        <ul>
+          <li>代码里<b>哪个 list</b> 装着什么，长度多少</li>
+          <li><code style="font-family:var(--mono);color:var(--amber)">W1[i][j]</code> 到底是<b>哪条边</b></li>
+          <li><code style="font-family:var(--mono);color:var(--amber)">dW</code> 为什么用 <b>+=</b> 而不是 =</li>
+          <li>batch 所谓「平均」<b>在代码里怎么发生</b></li>
+          <li>梯度为什么<b>大部分是 0</b></li>
+          <li><code style="font-family:var(--mono);color:var(--amber)">Linear.backward</code> 那个双层循环在累加什么</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout">
+      <span class="ic">→</span>
+      <div>这份工作的目标，就是把右边那一列<b>逐条变成可以核对的事实</b>：用真实样本的真实数字，把每一步的形状、下标和缓存都摆出来。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 5 目标 ============ -->
+<section class="slide" data-sec="01 为什么" data-acc="var(--cyan)">
+  <div class="head">
+    <span class="eyebrow"><i></i> objectives</span>
+    <h2>五个具体目标</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="pts">
+      <div class="pt"><span class="n">1</span><span class="t">不用 <code>loss.backward()</code> / <code>optimizer.step()</code>，<b>手写</b>全连接层、ReLU、softmax、交叉熵和反向传播。</span></div>
+      <div class="pt"><span class="n">2</span><span class="t">用<b>数值梯度检查</b>验证手推公式，建立「代码—公式—运行态」的对应关系。</span></div>
+      <div class="pt"><span class="n">3</span><span class="t">搞清楚命名：<code>W1/W2</code>、<code>b1/b2</code>、<code>z1/a1</code>、<code>logits/probs</code> 分别在哪。</span></div>
+      <div class="pt"><span class="n">4</span><span class="t">把训练后的<b>真实权重画出来</b>，观察网络到底学到了什么。</span></div>
+      <div class="pt"><span class="n">5</span><span class="t">记录遇到的问题、诊断过程和改进方向，写成<b>可复查的实验报告</b>。</span></div>
+    </div>
+    <div class="row">
+      <div class="card" style="--acc:var(--cyan)">
+        <h4>约束：不用框架</h4>
+        <p>参考实现只用 NumPy；教学实现<b>只用 Python 标准库</b>，向量是 <code>list</code>，矩阵是 <code>list[list]</code>，所有乘加都写成循环。</p>
+      </div>
+      <div class="card" style="--acc:var(--cyan)">
+        <h4>取舍：速度换可见性</h4>
+        <p>教学实现只用 <b>2,000 张训练图</b>、隐藏层 <b>32</b>、普通 SGD。准确率低于参考实现是<b>刻意的</b>，换来的是每一步都看得见。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6 环境 ============ -->
+<section class="slide" data-sec="01 为什么" data-acc="var(--cyan)">
+  <div class="head">
+    <span class="eyebrow"><i></i> environment</span>
+    <h2>环境：必须用 <code style="font-family:var(--mono);font-size:.8em;color:var(--cyan)">ml</code> conda 环境</h2>
+    <p class="sub">这个约定写在仓库根目录的 <code style="font-family:var(--mono);font-size:.85em;color:var(--amber)">AGENTS.md</code> 里，AI agent 也必须遵守。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="stats c4">
+      <div class="stat" style="--acc:var(--cyan)"><div class="v">3.11.15</div><div class="k">Python<br>D:\Miniconda3Envs\ml</div></div>
+      <div class="stat" style="--acc:var(--blue)"><div class="v">2.10.0</div><div class="k">PyTorch<br>+cu130</div></div>
+      <div class="stat" style="--acc:var(--violet)"><div class="v">RTX 2070</div><div class="k">GPU 可用<br>CUDA 13.0</div></div>
+      <div class="stat" style="--acc:var(--green)"><div class="v">1.26.4</div><div class="k">NumPy<br>参考实现用</div></div>
+    </div>
+    <div class="body split even" style="flex:0 0 auto">
+      <div class="card" style="--acc:var(--cyan)">
+        <h4>激活方式（Git Bash 已实测）</h4>
+        <pre class="code"><code><span class="c"># 先激活，再跑任何 Python</span>
+source /d/Miniconda3/etc/profile.d/conda.sh
+conda activate ml
+
+<span class="c"># 或直接指定解释器，最稳</span>
+D:/Miniconda3Envs/ml/python.exe \
+  src/01_ai_reference/pure/fc_mnist_pure.py</code></pre>
+      </div>
+      <div class="card" style="--acc:var(--amber)">
+        <h4>一个例外：d2l 环境</h4>
+        <p>仓库里的 <code>src/ml.py</code> 要 <code>import d2l</code>，但 <b>ml 环境没装 d2l</b>。那个旧文件要用另一个环境：</p>
+        <p><code>D:\Miniconda3Envs\d2l</code> · Python 3.11.15 · torch 2.11.0+cu130 · d2l 1.0.3</p>
+        <p>不要擅自往 <code>ml</code> 里装 d2l 或降级 torch。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7 CHAPTER 02 ============ -->
+<section class="slide chapter" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="big">02</div>
+  <h2>模型结构</h2>
+  <p>层是圆圈，权重是连接圆圈的箭头，激活和损失是插在中间的操作。</p>
+  <div class="bar"></div>
+</section>
+
+<!-- ============ 8 数据地图 ============ -->
+<section class="slide" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="head">
+    <span class="eyebrow"><i></i> data map</span>
+    <h2>数据地图：每个变量在 Python 里长什么样</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="tw">
+      <table>
+        <thead><tr><th>名字</th><th>数学形状</th><th>Python 实际类型</th><th class="r">元素数</th><th>含义</th></tr></thead>
+        <tbody>
+          <tr><td class="m cy">x</td><td class="m">784</td><td class="m">list[float]</td><td class="r m">784</td><td>一张图展平</td></tr>
+          <tr><td class="m cy">W1</td><td class="m">32 × 784</td><td class="m">list[list[float]]</td><td class="r m">25,088</td><td>输入 → 隐藏层权重</td></tr>
+          <tr><td class="m cy">b1</td><td class="m">32</td><td class="m">list[float]</td><td class="r m">32</td><td>隐藏层偏置</td></tr>
+          <tr><td class="m cy">z1</td><td class="m">32</td><td class="m">list[float]</td><td class="r m">32</td><td>隐藏层线性输出</td></tr>
+          <tr><td class="m cy">a1</td><td class="m">32</td><td class="m">list[float]</td><td class="r m">32</td><td>ReLU 之后</td></tr>
+          <tr><td class="m cy">W2</td><td class="m">10 × 32</td><td class="m">list[list[float]]</td><td class="r m">320</td><td>隐藏层 → 输出层权重</td></tr>
+          <tr><td class="m cy">b2</td><td class="m">10</td><td class="m">list[float]</td><td class="r m">10</td><td>输出层偏置</td></tr>
+          <tr><td class="m cy">logits (z2)</td><td class="m">10</td><td class="m">list[float]</td><td class="r m">10</td><td>未归一化分数</td></tr>
+          <tr><td class="m cy">probs (a2)</td><td class="m">10</td><td class="m">list[float]</td><td class="r m">10</td><td>softmax 概率</td></tr>
+          <tr class="em"><td class="m cy">L</td><td class="m">标量</td><td class="m">float</td><td class="r m">1</td><td>交叉熵损失</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <span class="ic">!</span>
+      <div>最关键的一条约定：<b>W1[i][j] 是「第 j 个输入像素 → 第 i 个隐藏神经元」那条边的权重</b>。所以 <code>W1</code> 有 32 行、784 列——每行是一个神经元的 784 个权重。参数总数 25,088 + 32 + 320 + 10 = <b>25,450</b>。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 9 网络结构 ============ -->
+<section class="slide" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="head">
+    <span class="eyebrow"><i></i> forward pipeline</span>
+    <h2>整条流水线与符号位置</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <figure class="fig" style="width:900px">
+      <img src="../assets/model_structure.svg" alt="模型结构：x → z1 → a1 → z2/logits → a2/probs → L">
+    </figure>
+    <p class="figcap">注意：数学里的 <b>z2</b> 在代码里叫 <b>logits</b>，数学里的 <b>a2</b> 在代码里叫 <b>probs</b>——名字对不上是最大的混乱来源。</p>
+  </div>
+</section>
+
+<!-- ============ 10 32 神经元 ============ -->
+<section class="slide" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="head">
+    <span class="eyebrow"><i></i> hidden layer</span>
+    <h2>32 个隐藏神经元从哪来</h2>
+    <p class="sub">784 来自图像（28×28），10 来自类别（0~9），<b style="color:var(--text)">32 是我们自己选的超参数</b>。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split">
+    <figure class="fig">
+      <img src="../assets/hidden_layer_32.svg" alt="隐藏层 32 个神经元与输入输出的连线">
+    </figure>
+    <div class="pts">
+      <div class="pt"><span class="n">1</span><span class="t">中间那 32 个圆圈<b>不是算出来的</b>，是文件顶部的 <code>HIDDEN = 32</code>。改成 8 或 64，网络照样能跑。</span></div>
+      <div class="pt"><span class="n">2</span><span class="t">「全连接」意味着每个隐藏神经元都连到<b>全部 784 个输入</b>，所以 <code>W1 = 32 × 784</code>。</span></div>
+      <div class="pt"><span class="n">3</span><span class="t">每个输出类别又连到<b>全部 32 个隐藏神经元</b>，所以 <code>W2 = 10 × 32</code>。</span></div>
+      <div class="pt"><span class="n">4</span><span class="t">32 不是「32 个特征」：每个神经元接收<b>全部 784 个像素</b>，只是各有自己的一组权重。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 11 W1/W2 ============ -->
+<section class="slide" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="head">
+    <span class="eyebrow"><i></i> weights vs layers</span>
+    <h2>W1 / W2 是权重矩阵，不是层</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <figure class="fig">
+      <img src="../assets/w1_w2_weights_not_layers.svg" alt="W1 和 W2 是权重矩阵而不是层">
+    </figure>
+    <div class="pts">
+      <div class="pt"><span class="n">1</span><span class="t"><b>层 = 圆圈</b>（神经元），<b>W = 连接圆圈的箭头</b>。</span></div>
+      <div class="pt"><span class="n">2</span><span class="t">不是「W1 层 → 隐藏层 → W2 层」，而是<br><b>输入层 —W1→ 隐藏层 —W2→ 输出层</b>。</span></div>
+      <div class="pt"><span class="n">3</span><span class="t"><code>W1/b1</code> 属于<b>隐藏层</b>，<code>W2/b2</code> 属于<b>输出层</b>。</span></div>
+      <div class="pt"><span class="n">4</span><span class="t">输出层<b>不是只负责输出</b>：它做 <code>logits = W2·a1 + b2</code>，是有参数的层。</span></div>
+      <div class="pt"><span class="n">5</span><span class="t">隐藏层数 = <b>1</b>；有参数的层 = <b>2</b>；ReLU 没有权重，<b>不算一层</b>。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 12 一个神经元 ============ -->
+<section class="slide" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="head">
+    <span class="eyebrow"><i></i> one neuron</span>
+    <h2>一个神经元有 784 个权重，不是一个</h2>
+    <p class="sub">权重在「边」上，每条输入连线都有自己的 <b style="color:var(--text)">w</b>；偏置在「节点」上，每个神经元一个 <b style="color:var(--text)">b</b>。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <figure class="fig">
+      <img src="../assets/neuron_many_weights.svg" alt="一个隐藏神经元有 784 条带不同权重的入边">
+    </figure>
+    <div class="pts">
+      <div class="pt"><span class="n">1</span><span class="t">不是 <code>z = 5·(x[0]+…+x[783]) + b</code>，而是<br><code>z = w[0]·x[0] + … + w[783]·x[783] + b</code>。</span></div>
+      <div class="pt"><span class="n">2</span><span class="t">如果所有边共用一个 5，神经元只能感知「总亮度」，学不到「左上角有横线」这种空间模式。</span></div>
+      <div class="pt"><span class="n">3</span><span class="t">一个隐藏神经元的参数是 <b>784 + 1 = 785</b> 个；32 个神经元共 <b>25,120</b> 个。</span></div>
+      <div class="pt"><span class="n">4</span><span class="t">「节点内求和」指<b>一个神经元</b>把自己的 784 个加权输入加成一个标量；32 个神经元各算各的。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 13 层数与损失 ============ -->
+<section class="slide" data-sec="02 结构" data-acc="var(--blue)">
+  <div class="head">
+    <span class="eyebrow"><i></i> where things live</span>
+    <h2>层数、ReLU、softmax、交叉熵分别在哪</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <figure class="fig">
+      <img src="../assets/network_layer_placement.svg" alt="网络层数与损失位置">
+    </figure>
+    <div class="stack">
+      <div class="tw">
+        <table>
+          <thead><tr><th>操作</th><th>位置</th><th>形状</th></tr></thead>
+          <tbody>
+            <tr><td>W1 + b1</td><td>输入 → 隐藏层</td><td class="m">784 → 32</td></tr>
+            <tr class="em"><td>ReLU</td><td>隐藏层内部</td><td class="m">z1 → a1</td></tr>
+            <tr><td>W2 + b2</td><td>隐藏层 → 输出层</td><td class="m">32 → 10</td></tr>
+            <tr><td>softmax</td><td class="warn">模型外面</td><td class="m">10 → 10</td></tr>
+            <tr><td>交叉熵</td><td class="warn">模型外面</td><td class="m">10 → 1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <span class="ic">!</span>
+        <div>ReLU 插在 <b>z1 之后、W2 之前</b>；输出层后面<b>没有 ReLU</b>，因为 logits 要保留负数。softmax 与交叉熵不在 <code>MLP</code> 里，在训练循环里。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 14 CHAPTER 03 ============ -->
+<section class="slide chapter" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="big">03</div>
+  <h2>前向与反向</h2>
+  <p>前向是「值在流动」，反向是「敏感度在回流」。用样本 #11 的真实数字走一遍。</p>
+  <div class="bar"></div>
+</section>
+
+<!-- ============ 15 前向传播 ============ -->
+<section class="slide" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="head">
+    <span class="eyebrow"><i></i> forward · sample #11</span>
+    <h2>前向传播：一次矩阵乘法，一次 ReLU</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body split">
+    <div class="fxs">
+      <div class="fx"><span>z1 = W1·x + b1</span><span style="color:var(--dim)">→</span><span style="color:var(--cyan)">z1[24] = 1.617344</span></div>
+      <div class="fx"><span>a1 = ReLU(z1)</span><span style="color:var(--dim)">→</span><span style="color:var(--cyan)">a1[24] = 1.617344</span></div>
+      <div class="fx"><span>logits = W2·a1 + b2</span><span style="color:var(--dim)">→</span><span style="color:var(--cyan)">logits[6] = 7.146101</span></div>
+      <div class="fx"><span>p = softmax(logits)</span><span style="color:var(--dim)">→</span><span style="color:var(--green)">p[6] = 0.827306</span></div>
+      <div class="fx"><span>L = −log p[y]</span><span style="color:var(--dim)">→</span><span style="color:var(--amber)">L = 0.189581</span></div>
+    </div>
+    <div class="stack">
+      <div class="stats c2">
+        <div class="stat" style="--acc:var(--green)"><div class="v">19<small>/32</small></div><div class="k">隐藏神经元<br>在这张图上被激活</div></div>
+        <div class="stat" style="--acc:var(--blue)"><div class="v">172<small>/784</small></div><div class="k">非零像素<br>其余是黑色背景</div></div>
+      </div>
+      <div class="card" style="--acc:var(--violet)">
+        <h4>运行态要点</h4>
+        <p>每个 <code>Linear.forward</code> 会把输入存进 <code>self.x</code>，<code>ReLU.forward</code> 会把 <code>z1</code> 存进 <code>self.z</code>。这些缓存不是给你看的，是给 <b>backward</b> 用的。</p>
+        <p>所以 <b>forward 和 backward 必须成对调用</b>，中间不能插别的样本的 forward。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 16 softmax ============ -->
+<section class="slide" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="head">
+    <span class="eyebrow"><i></i> softmax + cross-entropy</span>
+    <h2>10 个分数 → 10 个概率 → 1 个标量</h2>
+    <p class="sub">softmax 先减最大值（7.146101）防止 <code style="font-family:var(--mono);font-size:.85em;color:var(--amber)">exp</code> 溢出；数学上结果不变，因为分子分母同乘了 <code style="font-family:var(--mono);font-size:.85em;color:var(--amber)">e^−c</code>。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <div class="tw">
+      <table>
+        <thead><tr><th class="r">类别</th><th class="r m">logits[k]</th><th class="r m">− max</th><th class="r m">exp</th><th class="r m">p[k]</th></tr></thead>
+        <tbody>
+          <tr><td class="r m">0</td><td class="r m">−4.414214</td><td class="r m">−11.560315</td><td class="r m">0.000010</td><td class="r m">0.000008</td></tr>
+          <tr><td class="r m">1</td><td class="r m">2.048266</td><td class="r m">−5.097835</td><td class="r m">0.006110</td><td class="r m">0.005055</td></tr>
+          <tr class="em"><td class="r m warn">2</td><td class="r m">5.486791</td><td class="r m">−1.659310</td><td class="r m">0.190270</td><td class="r m warn">0.157412</td></tr>
+          <tr><td class="r m">3</td><td class="r m">−0.676446</td><td class="r m">−7.822547</td><td class="r m">0.000401</td><td class="r m">0.000331</td></tr>
+          <tr><td class="r m">4</td><td class="r m">2.437443</td><td class="r m">−4.708658</td><td class="r m">0.009017</td><td class="r m">0.007460</td></tr>
+          <tr><td class="r m">5</td><td class="r m">−4.012555</td><td class="r m">−11.158656</td><td class="r m">0.000014</td><td class="r m">0.000012</td></tr>
+          <tr class="em"><td class="r m hi">6</td><td class="r m hi">7.146101</td><td class="r m">0.000000</td><td class="r m">1.000000</td><td class="r m hi">0.827306</td></tr>
+          <tr><td class="r m">7</td><td class="r m">−1.523064</td><td class="r m">−8.669165</td><td class="r m">0.000172</td><td class="r m">0.000142</td></tr>
+          <tr><td class="r m">8</td><td class="r m">1.242718</td><td class="r m">−5.903383</td><td class="r m">0.002730</td><td class="r m">0.002259</td></tr>
+          <tr><td class="r m">9</td><td class="r m">−3.708030</td><td class="r m">−10.854131</td><td class="r m">0.000019</td><td class="r m">0.000016</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="stack">
+      <div class="fx" style="font-size:15px">
+        <span>p<sub>k</sub> =</span>
+        <span class="frac"><span class="top">e<sup>z<sub>k</sub>−max</sup></span><span class="bot">Σ<sub>j</sub> e<sup>z<sub>j</sub>−max</sup></span></span>
+      </div>
+      <div class="card" style="--acc:var(--violet)">
+        <h4>真实计算</h4>
+        <p>exp 总和 = <b>1.208742760</b></p>
+        <p><code>p[6] = 1.000000 / 1.208742760 = 0.827306</code></p>
+        <p><code>L = −log 0.827306 = <b style="color:var(--amber)">0.189581</b></code></p>
+      </div>
+      <div class="callout">
+        <span class="ic">!</span>
+        <div>softmax 不是「各算各的」：改任何一个 logit，分母都会变，<b>所有概率都会跟着变</b>。所以 loss 对 10 个 logit 的梯度不只有正确类别有值。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 17 反向四步 ============ -->
+<section class="slide" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="head">
+    <span class="eyebrow"><i></i> backpropagation</span>
+    <h2>反向传播：链式法则 + 矩阵转置</h2>
+    <p class="sub">反向传播不是新算法，就是链式法则。唯一要想清楚的是<b style="color:var(--text)">形状</b>：每个梯度必须和对应参数同形状，转置用来对齐形状。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="steps">
+      <div class="step">
+        <span class="tag">STEP 1 · 输出层</span>
+        <h4>softmax + 交叉熵合并</h4>
+        <div class="f">dZ2 = (p − onehot(y)) / N</div>
+        <span class="sh">(N, 10)</span>
+      </div>
+      <div class="step">
+        <span class="tag">STEP 2 · W2 / b2</span>
+        <h4>输出层参数梯度</h4>
+        <div class="f">dW2 = a1<sup>T</sup> @ dZ2<br>db2 = Σ dZ2</div>
+        <span class="sh">(32,10)·(10,)</span>
+      </div>
+      <div class="step">
+        <span class="tag">STEP 3 · 回到隐藏层</span>
+        <h4>穿过 W2，再过 ReLU</h4>
+        <div class="f">dA1 = dZ2 @ W2<sup>T</sup><br>dZ1 = dA1 * (z1 &gt; 0)</div>
+        <span class="sh">(N, 32)</span>
+      </div>
+      <div class="step">
+        <span class="tag">STEP 4 · W1 / b1</span>
+        <h4>输入层参数梯度</h4>
+        <div class="f">dW1 = x<sup>T</sup> @ dZ1<br>db1 = Σ dZ1</div>
+        <span class="sh">(784,32)·(32,)</span>
+      </div>
+    </div>
+    <div class="row">
+      <div class="callout" style="--acc:var(--amber)">
+        <span class="ic">!</span>
+        <div><b>为什么是 a1ᵀ @ dZ2？</b> a1 是 (N,32)，dZ2 是 (N,10)，要得到和 W2 同形状的 (32,10)，必须把 a1 转置。<b>形状对不上时，先看转置。</b></div>
+      </div>
+      <div class="callout" style="--acc:var(--cyan)">
+        <span class="ic">✓</span>
+        <div><b>ReLU 的梯度是一个开关。</b> z1 &gt; 0 的神经元原样通过；z1 ≤ 0 的直接归零。这也解释了为什么会出现「死亡 ReLU」。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 18 dlogits ============ -->
+<section class="slide" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="head">
+    <span class="eyebrow"><i></i> dL/dz</span>
+    <h2>误差信号：dZ2 = p − onehot(y)</h2>
+    <p class="sub">softmax 与交叉熵合并后，梯度干净得惊人：预测概率减 onehot 标签。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <div class="tw">
+      <table>
+        <thead><tr><th class="r">类别</th><th class="r m">p[k]</th><th class="r m">onehot</th><th class="r m">dZ2[k]</th><th>含义</th></tr></thead>
+        <tbody>
+          <tr><td class="r m">0</td><td class="r m">0.000008</td><td class="r m">0</td><td class="r m">+0.000008</td><td class="dim" style="color:var(--dim)">几乎不动</td></tr>
+          <tr><td class="r m">1</td><td class="r m">0.005055</td><td class="r m">0</td><td class="r m">+0.005055</td><td style="color:var(--dim)">轻微压低</td></tr>
+          <tr class="em"><td class="r m warn">2</td><td class="r m">0.157412</td><td class="r m">0</td><td class="r m warn">+0.157412</td><td class="warn">第二名，被压低</td></tr>
+          <tr><td class="r m">3</td><td class="r m">0.000331</td><td class="r m">0</td><td class="r m">+0.000331</td><td style="color:var(--dim)">几乎不动</td></tr>
+          <tr><td class="r m">4</td><td class="r m">0.007460</td><td class="r m">0</td><td class="r m">+0.007460</td><td style="color:var(--dim)">轻微压低</td></tr>
+          <tr><td class="r m">5</td><td class="r m">0.000012</td><td class="r m">0</td><td class="r m">+0.000012</td><td style="color:var(--dim)">几乎不动</td></tr>
+          <tr class="em"><td class="r m hi">6</td><td class="r m">0.827306</td><td class="r m">1</td><td class="r m hi">−0.172694</td><td class="hi">真值，被推高</td></tr>
+          <tr><td class="r m">7</td><td class="r m">0.000142</td><td class="r m">0</td><td class="r m">+0.000142</td><td style="color:var(--dim)">几乎不动</td></tr>
+          <tr><td class="r m">8</td><td class="r m">0.002259</td><td class="r m">0</td><td class="r m">+0.002259</td><td style="color:var(--dim)">几乎不动</td></tr>
+          <tr><td class="r m">9</td><td class="r m">0.000016</td><td class="r m">0</td><td class="r m">+0.000016</td><td style="color:var(--dim)">几乎不动</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="stack">
+      <div class="card" style="--acc:var(--red)">
+        <h4>负梯度 → 推高</h4>
+        <p>真值 6 的梯度是 <b>−0.172694</b>。梯度下降是 <code>z ← z − lr·dL/dz</code>，减负数等于加，所以 z₆ 会被推高。</p>
+      </div>
+      <div class="card" style="--acc:var(--amber)">
+        <h4>正梯度 → 压低</h4>
+        <p>第二名 2 是 <b>+0.157412</b>，会被压低。模型越确信「是 2」，这个梯度越大。</p>
+      </div>
+      <div class="callout" style="--acc:var(--green)">
+        <span class="ic">✓</span>
+        <div><b>手算自检：10 个分量加起来约等于 0。</b> 因为 Σp = 1、Σonehot = 1。如果和不接近 0，说明 softmax 或 onehot 写错了。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 19 batch ============ -->
+<section class="slide" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="head">
+    <span class="eyebrow"><i></i> batch averaging</span>
+    <h2>batch 不是「拼成大矩阵」，而是「累加后除以 B」</h2>
+    <p class="sub">纯 Python 版没有向量化：一个 batch = B 次前向 + B 次反向，梯度累加，最后除以 B。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split">
+    <div class="stack">
+      <div class="tw">
+        <table>
+          <thead><tr><th>样本</th><th class="r">真值</th><th class="r m">p(真值)</th><th class="r m">∇W1[24][325]</th></tr></thead>
+          <tbody>
+            <tr><td class="m">A（#11）</td><td class="r m">6</td><td class="r m">0.827306</td><td class="r m hi">+0.176146</td></tr>
+            <tr><td class="m">B（#47）</td><td class="r m">2</td><td class="r m">0.941279</td><td class="r m warn">−0.061487</td></tr>
+            <tr class="em"><td><b>平均</b></td><td class="r"></td><td class="r"></td><td class="r m cy">+0.057330</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="fx" style="font-size:14px">
+        <span>W<sub>old</sub> = 0.069678</span>
+        <span style="color:var(--dim)">→</span>
+        <span>0.069678 − 0.1 × 0.057330 = <b style="color:var(--cyan)">0.063945</b></span>
+      </div>
+      <div class="callout">
+        <span class="ic">!</span>
+        <div>两个样本意见相反时，平均会让更新变小——这就是 batch <b>降低梯度噪声</b>的直观含义。</div>
+      </div>
+    </div>
+    <div class="card" style="--acc:var(--violet)">
+      <h4>训练循环只有三层</h4>
+      <pre class="code"><code>model.zero_grad()
+<span class="k">for</span> idx <span class="k">in</span> batch:
+    logits = model.forward(x)        <span class="c"># 1 前向</span>
+    probs  = softmax(logits)
+    dlogits = probs[:]
+    dlogits[y] -= <span class="n">1.0</span>
+    model.backward(dlogits)          <span class="c"># 2 反向</span>
+model.step(lr / <span class="f">len</span>(batch))    <span class="c"># 3 更新</span></code></pre>
+      <p style="margin-top:12px">没有 <code>loss.backward()</code>，没有 <code>optimizer.step()</code>。每一步都是显式的矩阵运算。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 20 梯度检查 ============ -->
+<section class="slide" data-sec="03 前向与反向" data-acc="var(--violet)">
+  <div class="head">
+    <span class="eyebrow"><i></i> gradient check</span>
+    <h2>梯度检查：给心智模型做单元测试</h2>
+    <p class="sub">把某个参数往两边各推 ε，看 loss 怎么变，用差商估计斜率，再和 <code style="font-family:var(--mono);font-size:.85em;color:var(--amber)">backward()</code> 的解析梯度比较。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split">
+    <div class="stack">
+      <div class="fx" style="font-size:15px">
+        <span>dL/dθ ≈</span>
+        <span class="frac"><span class="top">L(θ + ε) − L(θ − ε)</span><span class="bot">2ε</span></span>
+      </div>
+      <div class="tw">
+        <table>
+          <thead><tr><th>实现</th><th class="r">最大相对误差</th><th class="r">结果</th></tr></thead>
+          <tbody>
+            <tr><td>NumPy 参考实现</td><td class="r m cy">2.473e−07</td><td class="r hi">通过</td></tr>
+            <tr><td>纯 Python 实现</td><td class="r m cy">1.374e−08</td><td class="r hi">通过</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <span class="ic">!</span>
+        <div><b>顺序很重要：先过梯度检查，再谈调参。</b> 如果梯度是错的，loss 下降也只是在优化一个错误的方向。</div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card" style="--acc:var(--violet)">
+        <h4>为什么抽查而不是全查</h4>
+        <p>25,450 个参数全查太慢。每个参数矩阵只抽查几个元素，<b>但必须挑解析梯度非零的</b>——背景像素和死亡 ReLU 的梯度本来就是 0，抽到一堆 <code>0 vs 0</code> 说明不了问题。</p>
+      </div>
+      <div class="card" style="--acc:var(--violet)">
+        <h4>为什么用 float64</h4>
+        <p>ε 太小时，float32 的舍入误差会吃掉差分。纯 Python 的 float 本来就是双精度，所以天然够用。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 21 CHAPTER 04 ============ -->
+<section class="slide chapter" data-sec="04 训练与权重" data-acc="var(--green)">
+  <div class="big">04</div>
+  <h2>训练与权重</h2>
+  <p>准确率之外，把 32 个神经元学到的 784 个权重画出来，才知道网络到底学了什么。</p>
+  <div class="bar"></div>
+</section>
+
+<!-- ============ 22 训练结果 ============ -->
+<section class="slide" data-sec="04 训练与权重" data-acc="var(--green)">
+  <div class="head">
+    <span class="eyebrow"><i></i> results</span>
+    <h2>两个实现的训练结果</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body split">
+    <div class="stack">
+      <div class="vs">
+        <div class="vsc a">
+          <span class="tag">NumPy 参考实现</span>
+          <div class="big">97.71%</div>
+          <div class="desc">784 → 128 → 10 · 完整 MNIST 60,000/10,000 · Adam lr=1e-3 · batch 64 · 101,770 参数 · ≈1.5 s/epoch</div>
+        </div>
+        <div class="vsc b">
+          <span class="tag">纯 Python 教学实现</span>
+          <div class="big">91.67%</div>
+          <div class="desc">784 → 32 → 10 · 子集 2,000/300 · SGD lr=0.1 · batch 10 · 25,450 参数 · ≈8.5 s/epoch</div>
+        </div>
+      </div>
+      <div class="callout" style="--acc:var(--green)">
+        <span class="ic">!</span>
+        <div>准确率差距<b>不是实现错误</b>（梯度检查都通过），而是刻意的取舍：样本少、隐藏层窄、普通 SGD。换来的是每一步都看得见。</div>
+      </div>
+    </div>
+    <div class="card" style="--acc:var(--green)">
+      <h4>5 个 epoch 的训练 loss</h4>
+      <svg id="losschart" viewBox="0 0 430 250" style="width:100%;height:auto;display:block"></svg>
+      <p style="margin-top:8px;font-size:11.5px;color:var(--dim)">左轴 loss · 两条线同一尺度</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 23 权重指纹 ============ -->
+<section class="slide" data-sec="04 训练与权重" data-acc="var(--green)">
+  <div class="head">
+    <span class="eyebrow"><i></i> weight fingerprints</span>
+    <h2>32 个神经元的 784 个权重</h2>
+    <p class="sub">每个小图 = 一个神经元的 <code style="font-family:var(--mono);font-size:.85em;color:var(--amber)">W1</code> 行，按 28×28 重排。青 = 正权重，红 = 负权重，白 = 接近 0。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <figure class="fig">
+      <img src="../assets/hidden_weight_fingerprints.png" alt="32 个隐藏神经元的权重指纹">
+    </figure>
+    <div class="pts">
+      <div class="pt"><span class="n">1</span><span class="t">这是<b>静态权重</b>，不是「对某张图的敏感度」：换一张图，还是这 32 张图，只是输入像素变了。</span></div>
+      <div class="pt"><span class="n">2</span><span class="t">每个小图按<b>自身 max|w|</b> 归一化，所以看的是<b>形状</b>，不能跨神经元比较绝对强弱。</span></div>
+      <div class="pt"><span class="n">3</span><span class="t">有些神经元已能看出笔画/局部结构，有些仍比较噪声——只训练了 2,000 张图、隐藏层只有 32，属正常。</span></div>
+      <div class="pt"><span class="n">4</span><span class="t">下面标了 <code>b1[i]</code>（偏置，相当于门槛）和该神经元的 <code>max|w|</code>。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 24 权重 vs 贡献 ============ -->
+<section class="slide" data-sec="04 训练与权重" data-acc="var(--green)">
+  <div class="head">
+    <span class="eyebrow"><i></i> weight × input</span>
+    <h2>权重图 vs 实际贡献图</h2>
+    <p class="sub">右图 = 左图逐像素乘以当前输入。背景 <code style="font-family:var(--mono);font-size:.85em;color:var(--amber)">x[j] = 0</code>，所以背景上的权重全被乘成 0，只剩笔画区域真正贡献到 z1。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <figure class="fig" style="width:1010px">
+      <img src="../assets/hidden_weight_vs_contribution_panels.png" alt="静态权重与实际贡献的左右面板对照">
+    </figure>
+    <p class="figcap">左：静态权重 <b>W1[i][j]</b>（32 个模板）· 右：实际贡献 <b>W1[i][j] × x[j]</b>（样本 #11，真值 6）· 贡献是 ReLU <b>之前</b>的量，所以 a1 = 0 的神经元也可能有彩色贡献。</p>
+  </div>
+</section>
+
+<!-- ============ 25 连接图 ============ -->
+<section class="slide" data-sec="04 训练与权重" data-acc="var(--green)">
+  <div class="head">
+    <span class="eyebrow"><i></i> strongest edges</span>
+    <h2>训练后的隐藏层：最强入边与偏置</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <figure class="fig">
+      <img src="../assets/hidden_layer_connections.svg" alt="训练后的隐藏层连接图">
+    </figure>
+    <div class="stack">
+      <div class="stats c2">
+        <div class="stat" style="--acc:var(--green)"><div class="v">19<small>/32</small></div><div class="k">正偏置<br>绿色圆圈</div></div>
+        <div class="stat" style="--acc:var(--red)"><div class="v">13<small>/32</small></div><div class="k">负偏置<br>红色圆圈</div></div>
+      </div>
+      <div class="card" style="--acc:var(--green)">
+        <h4>怎么读</h4>
+        <p><b>蓝线</b> = 该神经元最强的一条正权重（兴奋）；<b>橙线</b> = 最强的一条负权重（抑制）。线越粗，<code>|w|</code> 越大；起点是具体像素。</p>
+        <p>每个神经元实际有 784 条入边，图上只画了最强的两条，否则会变成一团线。</p>
+      </div>
+      <div class="callout">
+        <span class="ic">!</span>
+        <div>偏置范围 <b>−0.161 ~ +0.237</b>，全局最大 <code>|w| = 0.357</code>。偏置有正有负，相当于每个神经元自己的门槛。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 26 CHAPTER 05 ============ -->
+<section class="slide chapter" data-sec="05 发现与计划" data-acc="var(--amber)">
+  <div class="big">05</div>
+  <h2>发现与计划</h2>
+  <p>准确率之外，权重可视化直接暴露了一个 dead ReLU。看权重比只看 loss 更能发现问题。</p>
+  <div class="bar"></div>
+</section>
+
+<!-- ============ 27 dead ReLU ============ -->
+<section class="slide" data-sec="05 发现与计划" data-acc="var(--amber)">
+  <div class="head">
+    <span class="eyebrow"><i></i> the finding</span>
+    <h2>为什么神经元 18 的权重图是乱的？</h2>
+    <p class="sub">它不是学出了奇怪的图案，而是<b style="color:var(--text)">几乎没学</b>——典型的 dead ReLU。</p>
+    <div class="rule"></div>
+  </div>
+  <div class="body split wide">
+    <figure class="fig">
+      <img src="../assets/dead_relu_diagnosis.png" alt="dead ReLU 诊断图">
+    </figure>
+    <div class="stack">
+      <div class="stats c2">
+        <div class="stat" style="--acc:var(--red)"><div class="v">2<small>/2000</small></div><div class="k">神经元 18 激活过的<br>训练样本数（0.1%）</div></div>
+        <div class="stat" style="--acc:var(--amber)"><div class="v">0.100</div><div class="k">它的 max|w|<br>初始化上界 ≈ 0.0875</div></div>
+      </div>
+      <div class="card" style="--acc:var(--amber)">
+        <h4>机制</h4>
+        <p><code>dz1[i] = da1[i] · 1[z1[i] &gt; 0]</code>。如果一个神经元对几乎所有样本都输出 <code>z1 ≤ 0</code>，ReLU 就把它的梯度恒置为 0，权重停在随机初始化。</p>
+        <p>再经过「每图独立归一化」，随机噪声被拉伸到满色域，看起来就特别凌乱。</p>
+      </div>
+      <div class="callout" style="--acc:var(--green)">
+        <span class="ic">✓</span>
+        <div><b>这不是 bug</b>，是 ReLU 的已知现象。32 个神经元里死掉 1 个（约 3%）并不罕见，它对最终预测的贡献也几乎为 0。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 28 问题与解决 ============ -->
+<section class="slide" data-sec="05 发现与计划" data-acc="var(--amber)">
+  <div class="head">
+    <span class="eyebrow"><i></i> issues &amp; fixes</span>
+    <h2>八个问题，证据与处理</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="tw">
+      <table>
+        <thead><tr><th class="r">#</th><th>问题</th><th>证据</th><th>处理</th><th class="r">状态</th></tr></thead>
+        <tbody>
+          <tr><td class="r m">1</td><td>样本 #4238 标签是 7，但画得像 3</td><td>放大图像确认</td><td>图解改用更清晰的 #4837</td><td class="r hi">已解决</td></tr>
+          <tr><td class="r m">2</td><td>Pylance 报 <code>None</code> 不可下标</td><td><code>self.x / self.z</code> 初值为 None</td><td>改空 list + <code>backward</code> 长度检查</td><td class="r hi">已解决</td></tr>
+          <tr><td class="r m">3</td><td>网页窄屏横向溢出</td><td>390px 下 scrollWidth 666</td><td>grid 子项 <code>min-width:0</code></td><td class="r hi">已解决</td></tr>
+          <tr><td class="r m">4</td><td>网页动画在预览环境卡住</td><td><code>rAF</code> 不推进</td><td>脉冲循环改 <code>setTimeout</code></td><td class="r hi">已解决</td></tr>
+          <tr><td class="r m">5</td><td>梯度检查抽到大量 0</td><td>背景像素 / 死亡 ReLU</td><td>只抽查解析梯度非零的元素</td><td class="r hi">已解决</td></tr>
+          <tr><td class="r m">6</td><td>纯 Python 训练太慢</td><td>25,450 参数 × Python 循环</td><td>子集 2,000、隐藏层 32</td><td class="r" style="color:var(--muted)">已接受</td></tr>
+          <tr class="em"><td class="r m">7</td><td><b>神经元 18 权重图呈噪声</b></td><td>2/2000 激活，max|w|≈ 初始化上界</td><td>诊断为 dead ReLU；计划 LeakyReLU</td><td class="r warn">待修复</td></tr>
+          <tr><td class="r m">8</td><td>命名混乱：W1/W2 与「层」、z2/a2 与 logits/probs</td><td>学习过程中的反复提问</td><td>增加结构图、层数图、符号对照表</td><td class="r hi">已解决</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="figcap" style="text-align:left">第 7 项是今天最重要的发现：只看准确率，神经元 18 的问题完全不可见。</p>
+  </div>
+</section>
+
+<!-- ============ 29 总结 ============ -->
+<section class="slide" data-sec="05 发现与计划" data-acc="var(--amber)">
+  <div class="head">
+    <span class="eyebrow"><i></i> takeaways</span>
+    <h2>今天的收获</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="row">
+      <div class="card" style="--acc:var(--cyan)">
+        <h4>01 · 前向是值在流动，反向是敏感度在回流</h4>
+        <p>每个 <code>dW[i][j]</code> = 上游敏感度 × 这个权重<b>当时的输入</b>；每个 <code>dx[j]</code> = 上游敏感度 × 权重本身，用来继续往前传。</p>
+      </div>
+      <div class="card" style="--acc:var(--blue)">
+        <h4>02 · 三个缓存撑起反向传播</h4>
+        <p><code>Linear.x</code>（算 dW）、<code>ReLU.z</code>（判开关）、<code>gradW/gradb</code>（batch 内累加）。没有它们，要么算不出来，要么得重算一遍前向。</p>
+      </div>
+    </div>
+    <div class="row">
+      <div class="card" style="--acc:var(--violet)">
+        <h4>03 · softmax + 交叉熵的梯度是 p − onehot</h4>
+        <p>框架通常把两步合并实现，不显式构造 10×10 的 Jacobian。这是分类网络最经典的一处化简。</p>
+      </div>
+      <div class="card" style="--acc:var(--green)">
+        <h4>04 · 权重可视化能发现准确率掩盖的问题</h4>
+        <p>dead ReLU 在 loss 曲线上完全看不出来，只有把 32 个神经元的权重画出来才会暴露。</p>
+      </div>
+    </div>
+    <div class="callout" style="--acc:var(--amber)">
+      <span class="ic">★</span>
+      <div>大模型的「灵魂」并不神秘：线性层、softmax、交叉熵、链式法则。把这一页的每一步真正手写一遍，再去看 Transformer 的 backward，会发现它只是矩阵形状更多、堆叠更深。<b>先点燃这团火，再去用框架。</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 30 下一步 ============ -->
+<section class="slide" data-sec="05 发现与计划" data-acc="var(--amber)">
+  <div class="head">
+    <span class="eyebrow"><i></i> next</span>
+    <h2>下一步计划</h2>
+    <div class="rule"></div>
+  </div>
+  <div class="body">
+    <div class="pts">
+      <div class="pt" style="--acc:var(--red)"><span class="n">P0</span><span class="t"><b>缓解 dead ReLU</b>：实现 LeakyReLU（负半轴斜率 0.01）、偏置正初始化、换种子；重新训练并统计激活频率分布，与今天的 0.1% 对比。</span></div>
+      <div class="pt" style="--acc:var(--amber)"><span class="n">P1</span><span class="t"><b>加 L2 正则</b>：loss 里加 <code>λ/2·(||W1||²+||W2||²)</code>，反向时 <code>dW += λW</code>；重跑梯度检查确认仍然通过。</span></div>
+      <div class="pt" style="--acc:var(--amber)"><span class="n">P1</span><span class="t"><b>加第二个隐藏层</b>：改成 <code>784 → 64 → 32 → 10</code>，手推第二层 ReLU 的梯度，检查每层形状，观察能否改善 91.67%。</span></div>
+      <div class="pt" style="--acc:var(--blue)"><span class="n">P2</span><span class="t"><b>纯 Python 的 momentum / Adam</b>：与 SGD 对比 3 个 epoch 的 loss 曲线。</span></div>
+      <div class="pt" style="--acc:var(--blue)"><span class="n">P2</span><span class="t"><b>PyTorch 对照</b>：同结构实现，对比 logits 与梯度，验证手写实现与自动求导一致。</span></div>
+    </div>
+    <div class="row">
+      <div class="callout" style="--acc:var(--cyan)">
+        <span class="ic">→</span>
+        <div>代码已提交：<code>2c537d8</code> · 分支 <code>master</code> 与 <code>from-scratch-experiments</code> 均已推送。</div>
+      </div>
+      <div class="callout" style="--acc:var(--violet)">
+        <span class="ic">→</span>
+        <div>实验报告：<code>docs/experiment_report_2026-12-03.md</code> · 运行态文档：<code>docs/backprop_runtime_model.md</code></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 31 结尾 ============ -->
+<section class="slide cover" data-sec="结尾" data-acc="var(--cyan)">
+  <div class="glow"></div>
+  <span class="kicker"><i></i> thanks</span>
+  <h1>先点燃这团火，<br><span class="g">再去用框架</span></h1>
+  <p class="lede">
+    概念可以查，公式可以背，但「代码运行时到底发生了什么」只能自己走一遍。<br>
+    今天把这条路从公式走到了权重可视化。
+  </p>
+  <div class="meta">
+    <span class="chip">纯 Python <b>91.67%</b></span>
+    <span class="chip">NumPy 参考 <b>97.71%</b></span>
+    <span class="chip">梯度检查 <b>1.37e−08</b></span>
+    <span class="chip">dead ReLU <b>已定位</b></span>
+  </div>
+  <div class="foot">
+    <span>github.com/ShaoBuFan/machine_learning</span>
+    <span>src/01_ai_reference</span>
+    <span>按 O 打开总览 · ← → 翻页</span>
+  </div>
+</section>
+
+</div>
+
+<div id="bar">
+  <span class="sec"><i></i><span id="secname">封面</span></span>
+  <span class="num"><b id="cur">1</b> / <span id="tot">31</span></span>
+</div>
+<div id="nav">
+  <button id="prev" title="上一页 (←)">‹</button>
+  <button id="next" title="下一页 (→)">›</button>
+</div>
+<div id="hint">← → / 空格 翻页 · O 总览 · F 全屏</div>
+
+<script>
+(function(){
+  const stage = document.getElementById('stage');
+  const slides = [...document.querySelectorAll('.slide')];
+  const total = slides.length;
+  let cur = 0;
+  let ov = false;
+
+  document.getElementById('tot').textContent = total;
+
+  /* ---------- scale to viewport ---------- */
+  function fit(){
+    if(ov) return;
+    const s = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    document.documentElement.style.setProperty('--s', s);
+  }
+  window.addEventListener('resize', () => { fit(); if(ov) layoutOv(); });
+
+  /* ---------- go to slide ---------- */
+  function go(i, instant){
+    i = Math.max(0, Math.min(total - 1, i));
+    if(i === cur && !instant) return;
+    slides[cur].classList.remove('active');
+    cur = i;
+    slides[cur].classList.add('active');
+    const sec = slides[cur].dataset.sec || '';
+    const acc = slides[cur].dataset.acc || 'var(--cyan)';
+    document.getElementById('secname').textContent = sec;
+    document.getElementById('cur').textContent = cur + 1;
+    document.getElementById('bar').style.setProperty('--acc', acc);
+    document.getElementById('prog').style.width = ((cur + 1) / total * 100) + '%';
+    if(!ov) history.replaceState(null, '', '#' + (cur + 1));
+  }
+  function next(){ go(cur + 1); }
+  function prev(){ go(cur - 1); }
+
+  /* ---------- overview ---------- */
+  function layoutOv(){
+    const cols = Math.max(2, Math.min(6, Math.floor(window.innerWidth / 300)));
+    const gap = 16, pad = 26;
+    const availW = window.innerWidth - pad * 2 - gap * (cols - 1);
+    const s = availW / (cols * 1280);
+    const w = 1280 * s, h = 720 * s;
+    slides.forEach((el, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      el.style.left = (pad + c * (w + gap)) + 'px';
+      el.style.top = (pad + r * (h + gap)) + 'px';
+      el.style.transform = 'scale(' + s + ')';
+    });
+  }
+  function setOv(on){
+    ov = on;
+    document.body.classList.toggle('ov', on);
+    if(on){
+      layoutOv();
+      slides.forEach((el, i) => { el.classList.toggle('active', i === cur); });
+      stage.scrollTop = 0;
+    } else {
+      slides.forEach(el => { el.style.left = ''; el.style.top = ''; el.style.transform = ''; });
+      fit();
+      go(cur, true);
+    }
+  }
+  slides.forEach((el, i) => {
+    el.addEventListener('click', () => { if(ov){ setOv(false); go(i, true); } });
+  });
+
+  /* ---------- chart: training loss ---------- */
+  const HIST = {
+    numpy: [0.292277, 0.130199, 0.09084, 0.069621, 0.055464],
+    pure:  [0.8354, 0.3929, 0.2892, 0.2263, 0.1825]
+  };
+  function chart(){
+    const svg = document.getElementById('losschart');
+    if(!svg) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const W = 430, H = 250, ml = 40, mr = 14, mt = 14, mb = 34;
+    const ymax = 0.9;
+    const X = i => ml + (i / 4) * (W - ml - mr);
+    const Y = v => mt + (1 - v / ymax) * (H - mt - mb);
+    const add = (tag, at) => { const n = document.createElementNS(NS, tag);
+      for(const k in at) n.setAttribute(k, at[k]); svg.appendChild(n); return n; };
+    [0, 0.3, 0.6, 0.9].forEach(v => {
+      add('line', {x1: ml, x2: W - mr, y1: Y(v), y2: Y(v), stroke: '#233252', 'stroke-width': 1});
+      const t = add('text', {x: ml - 7, y: Y(v) + 3.5, 'text-anchor': 'end',
+        fill: '#5f7399', 'font-size': 9.5, 'font-family': 'monospace'});
+      t.textContent = v.toFixed(1);
+    });
+    for(let i = 0; i < 5; i++){
+      add('line', {x1: X(i), x2: X(i), y1: mt, y2: H - mb,
+        stroke: '#1a2742', 'stroke-width': 1, 'stroke-dasharray': '3 5'});
+      const t = add('text', {x: X(i), y: H - mb + 15, 'text-anchor': 'middle',
+        fill: '#8fa2c7', 'font-size': 9.5, 'font-family': 'monospace'});
+      t.textContent = 'ep ' + (i + 1);
+    }
+    add('line', {x1: ml, x2: W - mr, y1: H - mb, y2: H - mb, stroke: '#2f4170', 'stroke-width': 1});
+    add('line', {x1: ml, x2: ml, y1: mt, y2: H - mb, stroke: '#2f4170', 'stroke-width': 1});
+    const path = arr => arr.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
+    add('path', {d: path(HIST.numpy), fill: 'none', stroke: '#6c9cff', 'stroke-width': 2.4,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'});
+    add('path', {d: path(HIST.pure), fill: 'none', stroke: '#57e6d8', 'stroke-width': 2.4,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round'});
+    HIST.numpy.forEach((v, i) => add('circle', {cx: X(i), cy: Y(v), r: 3.2, fill: '#6c9cff',
+      stroke: '#0f1830', 'stroke-width': 1.5}));
+    HIST.pure.forEach((v, i) => add('circle', {cx: X(i), cy: Y(v), r: 3.2, fill: '#57e6d8',
+      stroke: '#0f1830', 'stroke-width': 1.5}));
+    const leg = (x, c, s) => {
+      add('line', {x1: x, x2: x + 15, y1: H - 9, y2: H - 9, stroke: c, 'stroke-width': 2.4});
+      const t = add('text', {x: x + 20, y: H - 5.5, fill: '#8fa2c7', 'font-size': 10,
+        'font-family': 'monospace'});
+      t.textContent = s;
+    };
+    leg(ml + 4, '#6c9cff', 'NumPy 784-128-10');
+    leg(ml + 150, '#57e6d8', '纯 Python 784-32-10');
+  }
+
+  /* ---------- input ---------- */
+  document.addEventListener('keydown', e => {
+    const k = e.key;
+    if(ov){
+      if(k === 'Escape' || k === 'o' || k === 'O'){ setOv(false); e.preventDefault(); }
+      return;
+    }
+    if(k === 'ArrowRight' || k === 'ArrowDown' || k === ' ' || k === 'PageDown'){ next(); e.preventDefault(); }
+    else if(k === 'ArrowLeft' || k === 'ArrowUp' || k === 'PageUp'){ prev(); e.preventDefault(); }
+    else if(k === 'Home'){ go(0); e.preventDefault(); }
+    else if(k === 'End'){ go(total - 1); e.preventDefault(); }
+    else if(k === 'o' || k === 'O'){ setOv(true); e.preventDefault(); }
+    else if(k === 'f' || k === 'F'){
+      if(!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+      e.preventDefault();
+    }
+  });
+  document.getElementById('next').addEventListener('click', e => { e.stopPropagation(); next(); });
+  document.getElementById('prev').addEventListener('click', e => { e.stopPropagation(); prev(); });
+  stage.addEventListener('click', e => {
+    if(ov) return;
+    if(e.target.closest('a')) return;
+    if(e.clientX > window.innerWidth * 0.72) next();
+    else if(e.clientX < window.innerWidth * 0.28) prev();
+  });
+
+  /* ---------- init ---------- */
+  fit();
+  chart();
+  const h = parseInt((location.hash || '').replace('#', ''), 10);
+  slides[0].classList.add('active');
+  go(isFinite(h) && h >= 1 && h <= total ? h - 1 : 0, true);
+  setTimeout(() => document.getElementById('hint').classList.add('hide'), 5000);
+})();
+</script>
+</body>
+</html>

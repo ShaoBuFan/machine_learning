@@ -7,7 +7,7 @@
 ## 目录结构
 
 ```
-src/from_scratch/
+src/01_ai_reference/
 ├── README.md                     ← 你在这里
 ├── pure/
 │   └── fc_mnist_pure.py          # 纯 Python 实现（无第三方包）
@@ -29,7 +29,7 @@ src/from_scratch/
 不依赖 NumPy / PyTorch，只用 Python 标准库。
 
 ```bash
-python src/from_scratch/pure/fc_mnist_pure.py
+python src/01_ai_reference/pure/fc_mnist_pure.py
 ```
 
 - 结构：784 → 32（ReLU）→ 10
@@ -41,9 +41,9 @@ python src/from_scratch/pure/fc_mnist_pure.py
 ### NumPy 版
 
 ```bash
-python src/from_scratch/numpy/fc_mnist.py
-python src/from_scratch/numpy/fc_mnist.py --gradcheck-only
-python src/from_scratch/numpy/fc_mnist.py --optimizer sgd --lr 0.1 --epochs 3
+python src/01_ai_reference/numpy/fc_mnist.py
+python src/01_ai_reference/numpy/fc_mnist.py --gradcheck-only
+python src/01_ai_reference/numpy/fc_mnist.py --optimizer sgd --lr 0.1 --epochs 3
 ```
 
 - 结构：784 → 128（ReLU）→ 10
@@ -56,7 +56,7 @@ python src/from_scratch/numpy/fc_mnist.py --optimizer sgd --lr 0.1 --epochs 3
 直接用浏览器打开：
 
 ```
-src/from_scratch/web/fc_mnist_explainer.html
+src/01_ai_reference/web/fc_mnist_explainer.html
 ```
 
 页面是自包含的，不依赖外部 CDN；包含结构图、前向、softmax/交叉熵、反向传播、梯度检查和训练曲线。

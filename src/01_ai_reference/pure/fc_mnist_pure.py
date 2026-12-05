@@ -66,7 +66,7 @@ SGD 更新：
 四、如何运行
 ============================================================
 
-    python src/from_scratch/pure/fc_mnist_pure.py
+    python src/01_ai_reference/pure/fc_mnist_pure.py
 
 默认参数在下面的“超参数”里。纯 Python 比较慢，
 嫌慢就把 TRAIN_SIZE 改成 500、EPOCHS 改成 2。

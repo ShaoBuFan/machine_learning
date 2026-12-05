@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -8,28 +10,42 @@ from torch.utils.data import DataLoader
 # 数据加载
 # =========================
 
-transform = transforms.ToTensor()  # 把图片转成 tensor，像素值归一化到 0~1
+DATA_ROOT = Path(__file__).resolve().parents[2] / 'data'   # 仓库根目录的 data/MNIST/raw
 
-train_dataset = datasets.MNIST(root='./data', train=True,  download=True, transform=transform)
-test_dataset  = datasets.MNIST(root='./data', train=False, download=True, transform=transform)
+transform = transforms.ToTensor()
+
+train_dataset = datasets.MNIST(root=DATA_ROOT, train=True,  download=True, transform=transform)
+test_dataset  = datasets.MNIST(root=DATA_ROOT, train=False, download=True, transform=transform)
 
 train_loader = DataLoader(train_dataset, batch_size=64, shuffle=True)
 test_loader  = DataLoader(test_dataset,  batch_size=64, shuffle=False)
 
 
 # =========================
-# 模型（和之前一样）
+# CNN 模型
 # =========================
 
-class SimpleNet(nn.Module):
+class CNN(nn.Module):
     def __init__(self):
         super().__init__()
-        self.fc1 = nn.Linear(784, 64)
-        self.fc2 = nn.Linear(64, 10)
+        # 卷积层
+        self.conv1 = nn.Conv2d(1, 32, kernel_size=3, padding=1)  # 1通道->32通道
+        self.conv2 = nn.Conv2d(32, 64, kernel_size=3, padding=1) # 32通道->64通道
+        self.pool  = nn.MaxPool2d(2, 2)                           # 2x2 池化，尺寸减半
+
+        # 全连接层
+        self.fc1 = nn.Linear(64 * 7 * 7, 128)
+        self.fc2 = nn.Linear(128, 10)
+
+        self.dropout = nn.Dropout(0.25)
 
     def forward(self, x):
-        x = x.view(-1, 784)  # 把 28x28 的图片展平成 784 维向量
-        x = torch.relu(self.fc1(x))
+        # x: (batch, 1, 28, 28)
+        x = self.pool(torch.relu(self.conv1(x)))  # -> (batch, 32, 14, 14)
+        x = self.pool(torch.relu(self.conv2(x)))  # -> (batch, 64, 7, 7)
+
+        x = x.view(-1, 64 * 7 * 7)               # 展平
+        x = self.dropout(torch.relu(self.fc1(x)))
         x = self.fc2(x)
         return x
 
@@ -39,11 +55,9 @@ class SimpleNet(nn.Module):
 # =========================
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-print(f"使用驱动: {device}")
-print(f"使用设备: {torch.cpu.get_capabilities().get('cpu_name') if device.type == 'cpu' else torch.cuda.get_device_name(0)}")
-print(f"使用版本: {torch.version.cuda if device.type == 'cuda' else torch.__version__}")
+print(f"使用设备: {device}")
 
-model = SimpleNet().to(device)
+model = CNN().to(device)
 criterion = nn.CrossEntropyLoss()
 optimizer = optim.Adam(model.parameters(), lr=0.001)
 
@@ -69,10 +83,9 @@ for epoch in range(5):
 
     avg_loss = total_loss / len(train_loader)
 
-    # 每轮结束后测试准确率
     model.eval()
     correct = 0
-    with torch.no_grad():  # 测试时不需要计算梯度
+    with torch.no_grad():
         for x, y in test_loader:
             x, y = x.to(device), y.to(device)
             outputs = model(x)

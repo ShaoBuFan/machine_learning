@@ -10,9 +10,9 @@
   6. 手写 SGD / Adam 训练循环
 
 运行：
-    python src/from_scratch/numpy/fc_mnist.py
-    python src/from_scratch/numpy/fc_mnist.py --epochs 10 --hidden 256 --optimizer sgd --lr 0.1
-    python src/from_scratch/numpy/fc_mnist.py --gradcheck-only
+    python src/01_ai_reference/numpy/fc_mnist.py
+    python src/01_ai_reference/numpy/fc_mnist.py --epochs 10 --hidden 256 --optimizer sgd --lr 0.1
+    python src/01_ai_reference/numpy/fc_mnist.py --gradcheck-only
 """
 
 import argparse
@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-# 本文件位于 machine_learning/src/from_scratch/numpy/，数据在仓库根目录的 data/MNIST/raw
+# 本文件位于 machine_learning/src/01_ai_reference/numpy/，数据在仓库根目录的 data/MNIST/raw
 RAW_DIR = Path(__file__).resolve().parents[3] / "data" / "MNIST" / "raw"
 
 

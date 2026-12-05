@@ -1,7 +1,7 @@
 # 从零手写全连接网络与反向传播：实验报告
 
 **日期**：2026-12-03  
-**项目**：`machine_learning` / `src/from_scratch`  
+**项目**：`machine_learning` / `src/01_ai_reference`  
 **主题**：MNIST 全连接网络、softmax、交叉熵、反向传播、权重可视化  
 **实现约束**：核心实验不依赖 PyTorch；参考实现只用 NumPy，教学实现只用 Python 内置数据结构与标准库。
 
@@ -239,10 +239,10 @@ $$
 
 可视化结果：
 
-- `src/from_scratch/assets/hidden_weight_fingerprints.png`：32 个神经元的 28×28 权重指纹。
-- `src/from_scratch/assets/hidden_layer_connections.svg`：每个神经元最强的一条正权重和一条负权重。
-- `src/from_scratch/assets/hidden_weight_vs_contribution.png`：静态权重 `W1[i][j]` 与实际贡献 `W1[i][j] × x[j]` 的并排对照。
-- `src/from_scratch/exports/hidden_layer_summary.csv` / `src/from_scratch/exports/hidden_layer_weights.csv`：完整数值导出。
+- `src/01_ai_reference/assets/hidden_weight_fingerprints.png`：32 个神经元的 28×28 权重指纹。
+- `src/01_ai_reference/assets/hidden_layer_connections.svg`：每个神经元最强的一条正权重和一条负权重。
+- `src/01_ai_reference/assets/hidden_weight_vs_contribution.png`：静态权重 `W1[i][j]` 与实际贡献 `W1[i][j] × x[j]` 的并排对照。
+- `src/01_ai_reference/exports/hidden_layer_summary.csv` / `src/01_ai_reference/exports/hidden_layer_weights.csv`：完整数值导出。
 
 ### 4.5 关键发现：神经元 18 是 dead ReLU
 
@@ -262,7 +262,7 @@ $$
 - 其他神经元激活频率 17%~86%，`max|w|` 0.14~0.36。
 - 激活频率与 `max|w|` 的相关系数 `r ≈ 0.59`。
 
-诊断图：`src/from_scratch/assets/dead_relu_diagnosis.png`。
+诊断图：`src/01_ai_reference/assets/dead_relu_diagnosis.png`。
 
 **机制：**
 
@@ -324,37 +324,37 @@ $$
 
 | 文件 | 说明 |
 |---|---|
-| `src/from_scratch/numpy/fc_mnist.py` | NumPy 参考实现，784-128-10，Adam，97.71% |
-| `src/from_scratch/pure/fc_mnist_pure.py` | 纯 Python 实现，784-32-10，SGD，91.67% |
-| `src/from_scratch/web/fc_mnist_explainer.html` | 交互式图解页面（结构、前向、损失、反向、梯度检查） |
+| `src/01_ai_reference/numpy/fc_mnist.py` | NumPy 参考实现，784-128-10，Adam，97.71% |
+| `src/01_ai_reference/pure/fc_mnist_pure.py` | 纯 Python 实现，784-32-10，SGD，91.67% |
+| `src/01_ai_reference/web/fc_mnist_explainer.html` | 交互式图解页面（结构、前向、损失、反向、梯度检查） |
 
 ### 7.2 文档
 
 | 文件 | 说明 |
 |---|---|
-| `src/from_scratch/docs/backprop_runtime_model.md` | 运行态心智模型：真实数字、逐层追踪、Q&A |
+| `src/01_ai_reference/docs/backprop_runtime_model.md` | 运行态心智模型：真实数字、逐层追踪、Q&A |
 | `experiment_report_2026-12-03.md` | 本报告 |
 
 ### 7.3 图与数据
 
 | 文件 | 说明 |
 |---|---|
-| `src/from_scratch/assets/model_structure.svg` | 前向流水线与符号位置 |
-| `src/from_scratch/assets/hidden_layer_32.svg` | 32 个隐藏神经元的节点图 |
-| `src/from_scratch/assets/network_layer_placement.svg` | 层数、ReLU、softmax、交叉熵的位置 |
-| `src/from_scratch/assets/w1_w2_weights_not_layers.svg` | W1/W2 是权重矩阵，不是层 |
-| `src/from_scratch/assets/neuron_many_weights.svg` | 一个神经元的 784 条带权入边 |
-| `src/from_scratch/assets/hidden_layer_connections.svg` | 训练后隐藏层最强入边 + 偏置 |
-| `src/from_scratch/assets/hidden_weight_fingerprints.png` | 32 个神经元的 28×28 权重指纹 |
-| `src/from_scratch/assets/hidden_weight_vs_contribution.png` | 权重图 vs 实际贡献图 |
-| `src/from_scratch/assets/dead_relu_diagnosis.png` | 神经元 18 的 dead ReLU 诊断 |
-| `src/from_scratch/exports/hidden_layer_summary.csv` | 32 行摘要：偏置、激活、最强正/负权重 |
-| `src/from_scratch/exports/hidden_layer_weights.csv` | 32×786 完整权重与偏置 |
+| `src/01_ai_reference/assets/model_structure.svg` | 前向流水线与符号位置 |
+| `src/01_ai_reference/assets/hidden_layer_32.svg` | 32 个隐藏神经元的节点图 |
+| `src/01_ai_reference/assets/network_layer_placement.svg` | 层数、ReLU、softmax、交叉熵的位置 |
+| `src/01_ai_reference/assets/w1_w2_weights_not_layers.svg` | W1/W2 是权重矩阵，不是层 |
+| `src/01_ai_reference/assets/neuron_many_weights.svg` | 一个神经元的 784 条带权入边 |
+| `src/01_ai_reference/assets/hidden_layer_connections.svg` | 训练后隐藏层最强入边 + 偏置 |
+| `src/01_ai_reference/assets/hidden_weight_fingerprints.png` | 32 个神经元的 28×28 权重指纹 |
+| `src/01_ai_reference/assets/hidden_weight_vs_contribution.png` | 权重图 vs 实际贡献图 |
+| `src/01_ai_reference/assets/dead_relu_diagnosis.png` | 神经元 18 的 dead ReLU 诊断 |
+| `src/01_ai_reference/exports/hidden_layer_summary.csv` | 32 行摘要：偏置、激活、最强正/负权重 |
+| `src/01_ai_reference/exports/hidden_layer_weights.csv` | 32×786 完整权重与偏置 |
 
 ### 7.4 Git 状态
 
 - 仓库：`D:\CodeProject\AI\machine_learning`
-- `src/from_scratch/` 目前为 **untracked**，尚未提交。
+- `src/01_ai_reference/` 目前为 **untracked**，尚未提交。
 - 今日未做 commit。
 
 ---
@@ -382,7 +382,7 @@ $$
    - 与 SGD 对比 3 个 epoch 的 loss 曲线。
 
 5. **整理与提交（P2）**
-   - 把 `src/from_scratch/` 加入 git，写一个清晰的 commit。
+   - 把 `src/01_ai_reference/` 加入 git，写一个清晰的 commit。
    - 更新仓库 README，链接实验报告和交互页面。
 
 6. **可选：PyTorch 对照**
